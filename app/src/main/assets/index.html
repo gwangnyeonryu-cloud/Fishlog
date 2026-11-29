@@ -77,6 +77,20 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .tidelist div{display:flex;justify-content:space-between;padding:3px 0}
 .tidelist .in{font-weight:700;color:var(--sea)}
 a.link{color:var(--sea);font-weight:600;text-decoration:none}
+#mapv{position:fixed;inset:0;z-index:15;background:#dfe6e4;display:none;flex-direction:column}
+#mapv.on{display:flex}
+#mapv .mtop{display:flex;gap:6px;padding:10px;background:var(--sea);position:relative;z-index:2}
+#mapv .mtop input{flex:1;padding:9px}
+#mapv .mtop button{flex:none;border:0;border-radius:10px;padding:0 12px;font:inherit;font-weight:700;background:#fff;color:var(--sea)}
+#mRes{position:absolute;top:58px;left:10px;right:10px;z-index:1000;background:#fff;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.2);display:none;max-height:45vh;overflow:auto}
+#mRes div{padding:12px;border-bottom:1px solid var(--line);font-size:14px}
+#lmap{flex:1;position:relative}
+#mCross{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:500;pointer-events:none}
+#mCross:before,#mCross:after{content:"";position:absolute;background:var(--coral);box-shadow:0 0 0 1.5px #fff}
+#mCross:before{left:16px;top:0;width:2px;height:34px}
+#mCross:after{top:16px;left:0;height:2px;width:34px}
+#mapv .mbot{background:#fff;padding:12px 14px 16px;position:relative;z-index:2}
+#mMsg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--mute);z-index:600;background:#eef2f1}
 </style>
 </head>
 <body>
@@ -92,6 +106,16 @@ a.link{color:var(--sea);font-weight:600;text-decoration:none}
 <div id="sheet"><div class="in" id="sheetIn"></div></div>
 <div id="viewer"><img id="viewerImg" alt=""><div class="bar"><button class="btn danger" id="vDel">삭제</button><button class="btn" id="vClose" style="flex:1">닫기</button></div></div>
 <div id="toast"></div>
+<div id="mapv">
+  <div class="mtop"><button id="mBack" aria-label="뒤로">←</button><input id="mQ" placeholder="장소 검색 (예: 오천항) · 좌표 · 지도 링크"><button id="mGo">검색</button></div>
+  <div id="mRes"></div>
+  <div id="lmap"><div id="mCross"></div><div id="mMsg"></div></div>
+  <div class="mbot">
+    <div class="row" style="margin-bottom:8px"><button class="btn ghost small" id="mLayer">🛰️ 위성사진</button><button class="btn ghost small" id="mMe">📍 내 위치</button></div>
+    <div class="mute" id="mInfo" style="margin-bottom:8px"></div>
+    <button class="btn big" id="mOk">이 위치를 포인트로 등록</button>
+  </div>
+</div>
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="galIn" accept="image/*" multiple hidden>
 <datalist id="fishList">
@@ -261,17 +285,18 @@ let V = { name: "list" };
 function route() {
   const h = location.hash.replace(/^#\/?/, "");
   const [a, b] = h.split("/");
-  V = a === "trip" && b ? { name: "trip", id: decodeURIComponent(b) } : a === "spots" ? { name: "spots" } : a === "settings" ? { name: "settings" } : { name: "list" };
+  V = a === "trip" && b ? { name: "trip", id: decodeURIComponent(b) } : a === "map" ? { name: "map", id: b ? decodeURIComponent(b) : "" } : a === "spots" ? { name: "spots" } : a === "settings" ? { name: "settings" } : { name: "list" };
   closeSheet(); closeViewer();
   render(); window.scrollTo(0, 0);
+  if (V.name === "map") openMap(V.id); else closeMap();
 }
 window.addEventListener("hashchange", route);
 function render() {
   load();
-  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === (V.name === "trip" ? "list" : V.name)));
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === (V.name === "trip" ? "list" : V.name === "map" ? "spots" : V.name)));
   const v = $("#view");
   if (V.name === "trip") { const t = tripById(V.id); v.innerHTML = t ? tripView(t) : `<div class="empty">기록을 찾을 수 없어요</div>`; if (t) bindTrip(t); }
-  else if (V.name === "spots") { v.innerHTML = spotsView(); }
+  else if (V.name === "spots" || V.name === "map") { v.innerHTML = spotsView(); }
   else if (V.name === "settings") { v.innerHTML = settingsView(); }
   else { v.innerHTML = listView(); }
 }
@@ -302,8 +327,8 @@ function listView() {
   const st = JSON.parse(A.permState());
   let h = "";
   if (!st.background || !D.spots.length) {
-    h += `<div class="banner">🛰️ <b>자동 기록 준비</b><br>${!D.spots.length ? "자주 가는 낚시 포인트를 등록하면, 도착할 때 자동으로 기록이 시작돼요." : "위치 권한을 <b>항상 허용</b>으로 바꿔야 자동 기록이 돼요."}
-      <div style="margin-top:8px"><a class="link" href="${!D.spots.length ? "#/spots" : "#/settings"}">${!D.spots.length ? "포인트 등록하기 →" : "설정하러 가기 →"}</a></div></div>`;
+    h += `<div class="banner">🛰️ <b>자동 기록 준비</b><br>${!D.spots.length ? "자주 가는 낚시 포인트를 지도에서 미리 등록해 두면, 도착할 때 자동으로 기록이 시작돼요." : "위치 권한을 <b>항상 허용</b>으로 바꿔야 자동 기록이 돼요."}
+      <div style="margin-top:8px"><a class="link" href="${!D.spots.length ? "#/spots" : "#/settings"}">${!D.spots.length ? "지도에서 포인트 등록하기 →" : "설정하러 가기 →"}</a></div></div>`;
   }
   if (act) {
     h += `<div class="card hero">
@@ -542,8 +567,9 @@ $("#sheet").onclick = e => { if (e.target.id === "sheet") closeSheet(); };
 function spotsView() {
   let h = `<div class="card"><div class="mute">등록한 포인트 반경 안에 <b>${D.settings.loiterMin || 10}분</b> 이상 머물면 기록이 자동으로 시작되고, 벗어나면 끝나요.
     위치는 휴대폰이 원래 쓰는 기지국·Wi-Fi 신호로 확인해서 배터리를 거의 쓰지 않아요.</div>
-    <button class="btn big" style="margin-top:12px" onclick="addSpotHere()">📍 지금 위치를 포인트로 등록</button></div>`;
-  if (!D.spots.length) return h + `<div class="empty">아직 등록한 포인트가 없어요.<br>바닷가에 도착했을 때 위 버튼을 눌러 주세요.</div>`;
+    <button class="btn big" style="margin-top:12px" onclick="location.hash='#/map'">🗺️ 지도에서 포인트 추가</button>
+    <button class="btn ghost" style="width:100%;margin-top:8px" onclick="addSpotHere()">📍 지금 서 있는 곳을 등록</button></div>`;
+  if (!D.spots.length) return h + `<div class="empty">아직 등록한 포인트가 없어요.<br>지도에서 자주 가는 곳을 미리 등록해 두세요.</div>`;
   h += `<h2>내 포인트 ${D.spots.length}곳</h2>`;
   for (const s of D.spots) {
     const n = D.trips.filter(t => t.spotId === s.id).length;
@@ -566,11 +592,134 @@ function spotSheet(id) {
     <label>이름</label><input id="spName" value="${esc(s.name)}">
     <label>감지 반경</label>${radiusSelect(s.radius)}
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="spAuto" style="width:auto" ${s.auto === false ? "" : "checked"}> 도착하면 자동으로 기록</label>
-    <div style="margin:10px 0"><a class="link" href="https://maps.google.com/?q=${s.lat},${s.lon}">🗺️ 지도에서 보기</a></div>
+    <div style="margin:12px 0"><a class="link" href="#/map/${encodeURIComponent(s.id)}">🗺️ 지도에서 위치 옮기기</a></div>
     <div class="row" style="margin-top:12px"><button class="btn danger" id="spDel">삭제</button><button class="btn" id="spOk">저장</button></div>`);
   $("#spOk").onclick = () => { A.saveSpot(JSON.stringify({ id, name: $("#spName").value.trim() || s.name, lat: s.lat, lon: s.lon, radius: Number($("#spRad").value), auto: $("#spAuto").checked })); closeSheet(); render(); };
   $("#spDel").onclick = () => { if (confirm(`'${s.name}' 포인트를 지울까요? (지난 기록은 남아요)`)) { A.deleteSpot(id); closeSheet(); render(); } };
 }
+
+/* =================== 지도에서 포인트 고르기 =================== */
+// 지도 엔진(Leaflet)은 처음 지도를 열 때 인터넷에서 받아와요.
+let LMAP = null, mapEdit = "", mapCircle = null, spotLayer = null, baseLayers = null, satOn = false;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  const bases = ["https://unpkg.com/leaflet@1.9.4/dist/", "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/"];
+  return new Promise((res, rej) => {
+    let i = 0;
+    const next = () => {
+      if (i >= bases.length) return rej("load");
+      const b = bases[i++];
+      const css = document.createElement("link"); css.rel = "stylesheet"; css.href = b + "leaflet.css"; document.head.appendChild(css);
+      const sc = document.createElement("script"); sc.src = b + "leaflet.js";
+      sc.onload = () => window.L ? res() : next();
+      sc.onerror = () => { sc.remove(); css.remove(); next(); };
+      document.head.appendChild(sc);
+    };
+    next();
+  });
+}
+function mapMsg(t) { const m = $("#mMsg"); m.innerHTML = t || ""; m.style.display = t ? "flex" : "none"; }
+function mapRadius() { const sp = mapEdit && D.spots.find(x => x.id === mapEdit); return sp ? sp.radius : (D.settings.radius || 300); }
+function updateMapInfo() {
+  if (!LMAP) return;
+  const c = LMAP.getCenter();
+  if (mapCircle) mapCircle.setLatLng(c);
+  $("#mInfo").textContent = (LMAP.getZoom() < 14 ? "더 확대해서 " : "") + `+ 표시를 낚시 자리에 맞추세요 · 반경 ${mapRadius()}m 안에 머물면 자동 기록`;
+}
+async function openMap(editId) {
+  mapEdit = editId || "";
+  $("#mapv").classList.add("on"); $("#mRes").style.display = "none"; $("#mQ").value = "";
+  $("#mOk").textContent = mapEdit ? "이 위치로 옮기기" : "이 위치를 포인트로 등록";
+  $("#mInfo").textContent = "";
+  if (!window.L) mapMsg("지도를 불러오는 중…");
+  try { await loadLeaflet(); }
+  catch (e) { mapMsg("지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.<br><br>위 검색창에 좌표(예: 36.44, 126.52)나<br>구글·네이버 지도 링크를 붙여넣어도 등록할 수 있어요."); return; }
+  if (V.name !== "map") return;
+  mapMsg("");
+  if (!LMAP) {
+    LMAP = L.map("lmap", { zoomControl: false, attributionControl: true });
+    baseLayers = {
+      map: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }),
+      sat: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Esri World Imagery" })
+    };
+    baseLayers.map.addTo(LMAP);
+    spotLayer = L.layerGroup().addTo(LMAP);
+    LMAP.on("move", updateMapInfo);
+  }
+  spotLayer.clearLayers();
+  D.spots.forEach(sp => {
+    if (sp.id === mapEdit) return;
+    L.circle([sp.lat, sp.lon], { radius: sp.radius || 300, color: "#0E4D64", weight: 1.5, fillOpacity: .12 })
+      .bindTooltip(sp.name, { permanent: true, direction: "center", className: "" }).addTo(spotLayer);
+  });
+  if (mapCircle) mapCircle.remove();
+  mapCircle = L.circle([0, 0], { radius: mapRadius(), color: "#E8735A", weight: 2, fillOpacity: .15, interactive: false }).addTo(LMAP);
+  const sp = mapEdit && D.spots.find(x => x.id === mapEdit), last = D.spots[D.spots.length - 1];
+  if (sp) LMAP.setView([sp.lat, sp.lon], 16);
+  else if (last) LMAP.setView([last.lat, last.lon], 12);
+  else LMAP.setView([36.3, 127.6], 7);
+  setTimeout(() => { LMAP.invalidateSize(); updateMapInfo(); }, 60);
+}
+function closeMap() { $("#mapv").classList.remove("on"); }
+function parseCoord(q) {
+  const m = q.match(/(-?\d{1,2}\.\d{3,})\s*[,/ ]\s*(-?\d{1,3}\.\d{3,})/);
+  if (!m) return null;
+  let a = +m[1], b = +m[2];
+  if (Math.abs(a) > 90) [a, b] = [b, a]; // 경도, 위도 순서로 붙여넣은 경우
+  return Math.abs(a) <= 90 && Math.abs(b) <= 180 ? { lat: a, lon: b } : null;
+}
+function goTo(lat, lon) {
+  $("#mRes").style.display = "none";
+  if (LMAP) LMAP.setView([lat, lon], 16);
+  else registerFromMap(lat, lon);
+}
+function mapSearch() {
+  const q = $("#mQ").value.trim(); if (!q) return;
+  $("#mQ").blur();
+  const c = parseCoord(q); if (c) { goTo(c.lat, c.lon); return; }
+  toast("찾는 중…", 6000);
+  A.searchPlace(q);
+}
+window.onNativePlaces = s => {
+  let list = []; try { list = JSON.parse(s); } catch (e) { }
+  if (!list.length) { toast("찾지 못했어요. 다른 이름이나 주소로 검색해 보세요", 3000); return; }
+  toast("", 1);
+  if (list.length === 1) { goTo(list[0].lat, list[0].lon); return; }
+  const r = $("#mRes");
+  r.innerHTML = list.map((p, i) => `<div data-i="${i}">📍 ${esc(p.name)}</div>`).join("");
+  r.style.display = "block";
+  r.onclick = e => { const d = e.target.closest("[data-i]"); if (d) { const p = list[+d.dataset.i]; goTo(p.lat, p.lon); } };
+};
+function registerFromMap(lat, lon) {
+  if (mapEdit) {
+    const sp = D.spots.find(x => x.id === mapEdit);
+    A.saveSpot(JSON.stringify(Object.assign({}, sp, { lat, lon })));
+    toast("포인트 위치를 옮겼어요"); history.back(); return;
+  }
+  const near = nearestSpot(lat, lon);
+  if (near && dist(lat, lon, near.lat, near.lon) < 100) { toast(`이미 등록된 포인트(${near.name})와 너무 가까워요`, 3000); return; }
+  let place = ""; try { place = A.placeName(String(lat), String(lon)) || ""; } catch (e) { }
+  history.back();
+  setTimeout(() => registerSpotSheet(null, { lat, lon, place }), 250);
+}
+$("#mBack").onclick = () => history.back();
+$("#mGo").onclick = mapSearch;
+$("#mQ").addEventListener("keydown", e => { if (e.key === "Enter") mapSearch(); });
+$("#mLayer").onclick = () => {
+  if (!LMAP) return;
+  satOn = !satOn;
+  LMAP.removeLayer(satOn ? baseLayers.map : baseLayers.sat); (satOn ? baseLayers.sat : baseLayers.map).addTo(LMAP);
+  $("#mLayer").textContent = satOn ? "🗺️ 일반지도" : "🛰️ 위성사진";
+};
+$("#mMe").onclick = async () => {
+  toast("현재 위치 확인 중…", 8000);
+  try { const l = await getLoc(); toast("", 1); goTo(l.lat, l.lon); } catch (e) { locErr(e); }
+};
+$("#mOk").onclick = () => {
+  if (!LMAP) { toast("검색창에 좌표나 지도 링크를 넣어 주세요", 3000); return; }
+  if (LMAP.getZoom() < 14 && !confirm("지도가 많이 축소된 상태예요. 이 위치로 할까요?\n(확대해서 정확히 맞추는 걸 권해요)")) return;
+  const c = LMAP.getCenter(); registerFromMap(c.lat, c.lng);
+};
 
 /* =================== 설정 =================== */
 function settingsView() {
@@ -645,6 +794,8 @@ function makeMock() {
     photoUrl: n => n,
     saveSpot: j => { const o = JSON.parse(j); if (!o.id) { o.id = "s" + Date.now(); st.spots.push(o); } else Object.assign(st.spots.find(s => s.id === o.id), o); save(); return o.id; },
     deleteSpot: id => { st.spots = st.spots.filter(s => s.id !== id); save(); },
+    searchPlace: q => setTimeout(() => window.onNativePlaces(JSON.stringify(q.includes("없음") ? [] : [{ name: "오천항 · 충청남도 보령시 오천면", lat: 36.437, lon: 126.518 }, { name: "오천항 방파제", lat: 36.433, lon: 126.512 }])), 200),
+    placeName: () => "보령시 오천면",
     saveSettings: () => { }, getLocation: () => setTimeout(() => window.onNativeLocation(JSON.stringify({ ok: true, lat: 36.2, lon: 126.6, acc: 12, place: "보령시 무창포" })), 300),
     requestLocation() { }, requestBackground() { }, requestNotify() { }, requestBattery() { }, openAppSettings() { }, exportBackup() { }, importBackup() { }
   };

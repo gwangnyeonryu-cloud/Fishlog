@@ -6,6 +6,7 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Geocoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -26,6 +27,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -502,6 +504,35 @@ class MainActivity : Activity() {
                     }
                 }
             }
+        }
+
+        /** 장소 이름으로 검색 (예: "오천항") → window.onNativePlaces([{name,lat,lon}]) */
+        @JavascriptInterface
+        fun searchPlace(q: String) {
+            Thread {
+                val arr = JSONArray()
+                try {
+                    @Suppress("DEPRECATION")
+                    Geocoder(ctx, Locale.KOREA).getFromLocationName(q, 6)?.forEach { a ->
+                        arr.put(
+                            JSONObject()
+                                .put("name", listOfNotNull(a.featureName, a.getAddressLine(0)).distinct().joinToString(" · "))
+                                .put("lat", a.latitude)
+                                .put("lon", a.longitude)
+                        )
+                    }
+                } catch (_: Exception) {
+                }
+                js("window.onNativePlaces&&window.onNativePlaces(${JSONObject.quote(arr.toString())})")
+            }.start()
+        }
+
+        /** 좌표 → 지명 (포인트 이름 기본값용) */
+        @JavascriptInterface
+        fun placeName(lat: String, lon: String): String {
+            val la = lat.toDoubleOrNull() ?: return ""
+            val lo = lon.toDoubleOrNull() ?: return ""
+            return Geo.placeName(ctx, la, lo)
         }
 
         // ----- 권한 -----
