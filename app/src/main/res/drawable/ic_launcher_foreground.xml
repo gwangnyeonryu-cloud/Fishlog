@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 물결 위로 뛰어오른 물고기 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F2E8D5"
+        android:pathData="M30,50c8,-10 26,-12 38,-2l8,-6c-1,5 -1,11 0,16l-8,-6c-12,10 -30,8 -38,-2z" />
+    <path android:fillColor="#0E4D64"
+        android:pathData="M39,47a2,2 0,1 1,0 4a2,2 0,1 1,0 -4z" />
+    <path android:fillColor="#E8735A"
+        android:pathData="M28,66c5,-4 10,-4 15,0s10,4 15,0s10,-4 15,0s7,3 9,1v5c-3,2 -6,1 -9,-1s-10,-4 -15,0s-10,4 -15,0s-10,-4 -15,0z" />
+</vector>

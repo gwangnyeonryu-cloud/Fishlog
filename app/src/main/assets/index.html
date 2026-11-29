@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>낚시 일기</title>
+<style>
+:root{
+  --sea:#0E4D64; --deep:#0B2E3B; --foam:#F4F6F3; --card:#FFFFFF; --sand:#F2E8D5;
+  --coral:#E8735A; --ink:#17262C; --mute:#6B7C82; --line:#E2E7E5; --ok:#2F8F5B;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--foam);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Noto Sans KR",sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--sea);color:#fff;padding:12px 16px 0}
+header h1{margin:0 0 8px;font-size:19px;font-weight:700;letter-spacing:-.3px}
+nav{display:flex;gap:4px}
+nav a{flex:1;text-align:center;color:#cfe3e9;text-decoration:none;padding:9px 0 10px;font-weight:600;border-bottom:3px solid transparent}
+nav a.on{color:#fff;border-color:var(--coral)}
+main{padding:14px 14px 90px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+h2{font-size:16px;margin:18px 2px 8px}
+h3{font-size:14px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:11px;padding:11px 16px;font:inherit;font-weight:700;background:var(--sea);color:#fff;cursor:pointer}
+.btn.big{width:100%;padding:16px;font-size:17px}
+.btn.coral{background:var(--coral)}
+.btn.ghost{background:transparent;color:var(--sea);border:1.5px solid var(--line)}
+.btn.small{padding:7px 12px;font-size:13px}
+.btn.danger{background:transparent;color:#C0392B;border:1.5px solid #f0d4d0}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.mute{color:var(--mute);font-size:13px}
+.hero{background:linear-gradient(160deg,var(--sea),var(--deep));color:#fff}
+.hero .mute{color:#b9d3da}
+.timer{font-size:34px;font-weight:800;letter-spacing:-1px;margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--foam);border-radius:20px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.hero .chip{background:rgba(255,255,255,.14)}
+.trip{display:flex;gap:12px;align-items:stretch;text-decoration:none;color:inherit}
+.thumb{width:78px;min-height:78px;border-radius:10px;background:var(--sand) center/cover no-repeat;flex:none;display:flex;align-items:center;justify-content:center;font-size:30px}
+.trip .t1{font-weight:700}
+.trip .t2{font-size:13px;color:var(--mute)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:8px;background:#E3F1EA;color:var(--ok);vertical-align:2px;margin-left:4px}
+.badge.live{background:#FDE7E1;color:var(--coral)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cond{background:var(--foam);border-radius:11px;padding:10px}
+.cond b{display:block;font-size:17px}
+.cond span{font-size:12px;color:var(--mute)}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:var(--sand)}
+.catch{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.catch:last-child{border:0}
+textarea,input,select{width:100%;font:inherit;padding:10px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.stars{font-size:28px;letter-spacing:4px;color:#d7dcda;cursor:pointer;user-select:none}
+.stars .on{color:#F2A900}
+.tide{width:100%;height:124px;display:block}
+.check{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.check:last-child{border:0}
+.check .ic{font-size:20px;width:26px;text-align:center}
+.check .tx{flex:1}
+.banner{background:#FFF6E5;border:1px solid #F6DFB0;border-radius:12px;padding:12px;margin-bottom:12px;font-size:14px}
+.empty{text-align:center;padding:30px 10px;color:var(--mute)}
+#sheet{position:fixed;inset:0;background:rgba(10,30,38,.45);display:none;z-index:20;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+#sheet .in{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:18px 16px 24px;max-height:88vh;overflow:auto}
+#viewer{position:fixed;inset:0;background:#000;display:none;z-index:30;flex-direction:column}
+#viewer.on{display:flex}
+#viewer img{flex:1;min-height:0;object-fit:contain;width:100%}
+#viewer .bar{display:flex;gap:8px;padding:12px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--deep);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;display:none;z-index:40;max-width:90%;text-align:center}
+.stat{display:flex;gap:8px;margin-bottom:12px}
+.stat div{flex:1;background:#fff;border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px;color:var(--sea)}
+.stat span{font-size:12px;color:var(--mute)}
+.tidelist{font-size:13px;margin-top:6px}
+.tidelist div{display:flex;justify-content:space-between;padding:3px 0}
+.tidelist .in{font-weight:700;color:var(--sea)}
+a.link{color:var(--sea);font-weight:600;text-decoration:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎣 낚시 일기</h1>
+  <nav>
+    <a href="#/" data-tab="list">일기</a>
+    <a href="#/spots" data-tab="spots">포인트</a>
+    <a href="#/settings" data-tab="settings">설정</a>
+  </nav>
+</header>
+<main id="view"></main>
+<div id="sheet"><div class="in" id="sheetIn"></div></div>
+<div id="viewer"><img id="viewerImg" alt=""><div class="bar"><button class="btn danger" id="vDel">삭제</button><button class="btn" id="vClose" style="flex:1">닫기</button></div></div>
+<div id="toast"></div>
+<input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="galIn" accept="image/*" multiple hidden>
+<datalist id="fishList">
+  <option>감성돔</option><option>벵에돔</option><option>참돔</option><option>돌돔</option><option>우럭(조피볼락)</option>
+  <option>볼락</option><option>농어</option><option>광어</option><option>도다리</option><option>노래미</option>
+  <option>쥐노래미</option><option>숭어</option><option>고등어</option><option>전갱이</option><option>학꽁치</option>
+  <option>갈치</option><option>삼치</option><option>붕장어</option><option>무늬오징어</option><option>갑오징어</option>
+  <option>주꾸미</option><option>문어</option><option>쏨뱅이</option><option>방어</option><option>부시리</option>
+</datalist>
+
+<script>
+"use strict";
+/* =================== 앱 연결 (브라우저에서 열면 미리보기용 가짜 데이터) =================== */
+const A = window.Android || makeMock();
+let D = { trips: [], spots: [], settings: {} };
+function load() { try { D = JSON.parse(A.getData()); } catch (e) { } }
+
+/* =================== 작은 도구들 =================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const DAY = "일월화수목금토";
+const fmtDate = ms => { const d = new Date(ms); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DAY[d.getDay()]})`; };
+const fmtTime = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fmtDur = ms => { const m = Math.max(0, Math.round(ms / 60000)); const h = Math.floor(m / 60); return h ? `${h}시간 ${m % 60}분` : `${m}분`; };
+const toLocalInput = ms => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const photoUrl = n => A.photoUrl ? A.photoUrl(n) : "/photos/" + encodeURIComponent(n);
+function toast(msg, ms) { const t = $("#toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", ms || 2500); }
+function dist(aLat, aLon, bLat, bLon) {
+  const R = 6371000, r = Math.PI / 180, dLa = (bLat - aLat) * r, dLo = (bLon - aLon) * r;
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function nearestSpot(lat, lon) {
+  let best = null, bd = Infinity;
+  for (const s of D.spots) { const d = dist(lat, lon, s.lat, s.lon); if (d < bd) { bd = d; best = s; } }
+  return best && bd <= Math.max(best.radius || 300, 300) ? best : null;
+}
+const tripById = id => D.trips.find(t => t.id === id);
+const activeTrip = () => D.trips.find(t => t.status === "active");
+const tripEnd = t => t.end || Date.now();
+const tripName = t => t.spotName || t.title || "이름 없는 포인트";
+
+/* =================== 위치 받기 =================== */
+let locWaiters = [];
+window.onNativeLocation = s => {
+  let o; try { o = JSON.parse(s); } catch (e) { o = { ok: false }; }
+  const w = locWaiters.splice(0);
+  w.forEach(x => o.ok ? x.res(o) : x.rej(o.err || "none"));
+};
+function getLoc() {
+  return new Promise((res, rej) => {
+    locWaiters.push({ res, rej });
+    setTimeout(() => { const i = locWaiters.findIndex(x => x.res === res); if (i >= 0) { locWaiters.splice(i, 1); rej("timeout"); } }, 25000);
+    A.getLocation();
+  });
+}
+function locErr(e) {
+  toast(e === "perm" ? "위치 권한을 허용한 뒤 다시 눌러 주세요" : "위치를 찾지 못했어요. 잠시 후 다시 시도해 주세요", 3500);
+}
+
+/* =================== 물때 (음력 계산) =================== */
+// 삭(신월) 시각: Meeus 『Astronomical Algorithms』 49장 — 오차 수 분 이내
+function newMoonJDE(k) {
+  const T = k / 1236.85, r = Math.PI / 180;
+  let jde = 2451550.09766 + 29.530588861 * k + 0.00015437 * T * T - 0.00000015 * T ** 3 + 0.00000000073 * T ** 4;
+  const E = 1 - 0.002516 * T - 0.0000074 * T * T;
+  const M = (2.5534 + 29.1053567 * k - 0.0000014 * T * T) * r;
+  const Mp = (201.5643 + 385.81693528 * k + 0.0107582 * T * T + 0.00001238 * T ** 3) * r;
+  const F = (160.7108 + 390.67050284 * k - 0.0016118 * T * T - 0.00000227 * T ** 3) * r;
+  const O = (124.7746 - 1.56375588 * k + 0.0020672 * T * T) * r;
+  jde += -0.4072 * Math.sin(Mp) + 0.17241 * E * Math.sin(M) + 0.01608 * Math.sin(2 * Mp) + 0.01039 * Math.sin(2 * F)
+    + 0.00739 * E * Math.sin(Mp - M) - 0.00514 * E * Math.sin(Mp + M) + 0.00208 * E * E * Math.sin(2 * M)
+    - 0.00111 * Math.sin(Mp - 2 * F) - 0.00057 * Math.sin(Mp + 2 * F) + 0.00056 * E * Math.sin(2 * Mp + M)
+    - 0.00042 * Math.sin(3 * Mp) + 0.00042 * E * Math.sin(M + 2 * F) + 0.00038 * E * Math.sin(M - 2 * F)
+    - 0.00024 * E * Math.sin(2 * Mp - M) - 0.00017 * Math.sin(O);
+  return jde;
+}
+const KST = 9 * 3600000;
+const kstDayIndex = ms => Math.floor((ms + KST) / 86400000);
+function lunarDay(ms) {
+  const day = kstDayIndex(ms);
+  const k0 = Math.floor((ms / 86400000 + 2440587.5 - 2451550.09766) / 29.530588861);
+  let best = -Infinity;
+  for (let k = k0 - 1; k <= k0 + 1; k++) {
+    const nmMs = (newMoonJDE(k) - 2440587.5) * 86400000 - 69000; // TT→UT 보정 약 69초
+    const di = kstDayIndex(nmMs);
+    if (di <= day && di > best) best = di;
+  }
+  return day - best + 1;
+}
+// 서해 기준 8물때식: 음력 10일·25일 = 1물, 1일·16일 = 7물, 8일·23일 = 조금, 9일·24일 = 무시
+function multtae(ms) {
+  const d = lunarDay(ms);
+  const n = (((d - 10) % 15) + 15) % 15;
+  const name = n === 13 ? "조금" : n === 14 ? "무시" : `${n + 1}물`;
+  const phase = n >= 5 && n <= 8 ? "사리 무렵 · 물살 셈" : n >= 12 ? "조금 무렵 · 물살 약함" : "중간 물때";
+  const moon = d <= 1 || d >= 29 ? "🌑" : d <= 6 ? "🌒" : d <= 9 ? "🌓" : d <= 13 ? "🌔" : d <= 17 ? "🌕" : d <= 21 ? "🌖" : d <= 24 ? "🌗" : "🌘";
+  return { lunar: d, name, phase, moon };
+}
+
+/* =================== 날씨·파도·조위 요약 =================== */
+const WMO = c => c == null ? ["❔", "-"] : c === 0 ? ["☀️", "맑음"] : c === 1 ? ["🌤️", "대체로 맑음"] : c === 2 ? ["⛅", "구름 조금"] : c === 3 ? ["☁️", "흐림"]
+  : c <= 48 ? ["🌫️", "안개"] : c <= 57 ? ["🌦️", "이슬비"] : c <= 67 ? ["🌧️", "비"] : c <= 77 ? ["🌨️", "눈"] : c <= 82 ? ["🌦️", "소나기"] : c <= 86 ? ["🌨️", "눈 소나기"] : ["⛈️", "뇌우"];
+const DIR16 = ["북", "북북동", "북동", "동북동", "동", "동남동", "남동", "남남동", "남", "남남서", "남서", "서남서", "서", "서북서", "북서", "북북서"];
+const dirName = deg => deg == null || isNaN(deg) ? "-" : DIR16[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+const parseT = s => Date.parse(s + ":00+09:00");
+const num = v => typeof v === "number" && !isNaN(v);
+const avg = a => { const b = a.filter(num); return b.length ? b.reduce((x, y) => x + y, 0) / b.length : null; };
+const maxv = a => { const b = a.filter(num); return b.length ? Math.max(...b) : null; };
+const minv = a => { const b = a.filter(num); return b.length ? Math.min(...b) : null; };
+function circMean(a) {
+  const b = a.filter(num); if (!b.length) return null;
+  let x = 0, y = 0; b.forEach(d => { x += Math.cos(d * Math.PI / 180); y += Math.sin(d * Math.PI / 180); });
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+// 낚시한 시간 동안의 값만 골라요 (짧으면 시작 시각에 가장 가까운 1시간)
+function windowIdx(times, s, e) {
+  const ts = times.map(parseT), from = s - 30 * 60000, to = e + 30 * 60000;
+  let idx = ts.map((t, i) => (t >= from && t <= to) ? i : -1).filter(i => i >= 0);
+  if (!idx.length && ts.length) { let bi = 0; ts.forEach((t, i) => { if (Math.abs(t - s) < Math.abs(ts[bi] - s)) bi = i; }); idx = [bi]; }
+  return idx;
+}
+function tideExtrema(times, vals) {
+  const out = [];
+  for (let i = 1; i < vals.length - 1; i++) {
+    const a = vals[i - 1], b = vals[i], c = vals[i + 1];
+    if (!num(a) || !num(b) || !num(c)) continue;
+    const hi = b >= a && b > c, lo = b <= a && b < c;
+    if (!hi && !lo) continue;
+    const den = a - 2 * b + c, off = den ? 0.5 * (a - c) / den : 0;
+    out.push({ t: parseT(times[i]) + off * 3600000, v: b - 0.25 * (a - c) * off, hi });
+  }
+  return out;
+}
+function summarize(t) {
+  const w = t.weather; if (!w || !w.forecast || !w.forecast.hourly) return null;
+  const s = t.start, e = tripEnd(t), H = w.forecast.hourly, r = {};
+  const ix = windowIdx(H.time || [], s, e), pick = k => ix.map(i => (H[k] || [])[i]);
+  const codes = pick("weather_code").filter(num);
+  r.code = codes.length ? Math.max(...codes) : null;
+  r.codeStart = codes[0]; r.codeEnd = codes[codes.length - 1];
+  r.tMin = minv(pick("temperature_2m")); r.tMax = maxv(pick("temperature_2m"));
+  r.wind = avg(pick("wind_speed_10m")); r.gust = maxv(pick("wind_gusts_10m")); r.windDir = circMean(pick("wind_direction_10m"));
+  r.rain = pick("precipitation").filter(num).reduce((x, y) => x + y, 0);
+  const p = pick("pressure_msl").filter(num); r.pStart = p[0]; r.pEnd = p[p.length - 1];
+  const M = w.marine && w.marine.hourly;
+  if (M) {
+    const mi = windowIdx(M.time || [], s, e), mp = k => mi.map(i => (M[k] || [])[i]);
+    r.wave = avg(mp("wave_height")); r.waveMax = maxv(mp("wave_height")); r.period = avg(mp("wave_period"));
+    r.waveDir = circMean(mp("wave_direction")); r.sst = avg(mp("sea_surface_temperature"));
+    const sl = M.sea_level_height_msl;
+    if (sl && sl.some(num)) {
+      r.tideTimes = M.time; r.tideVals = sl; r.ext = tideExtrema(M.time, sl);
+      const si = windowIdx(M.time, s, s)[0];
+      if (si != null && num(sl[si]) && num(sl[Math.min(si + 1, sl.length - 1)])) r.tideDir = sl[Math.min(si + 1, sl.length - 1)] - sl[si] >= 0 ? "들물" : "날물";
+    }
+  }
+  return r;
+}
+const waveWord = h => h == null ? "" : h < 0.5 ? "잔잔" : h < 1 ? "약간 있음" : h < 2 ? "보통" : "높음";
+const f1 = v => num(v) ? (Math.round(v * 10) / 10).toFixed(1) : "-";
+const f0 = v => num(v) ? Math.round(v) : "-";
+
+/* =================== 화면 전환 =================== */
+let V = { name: "list" };
+function route() {
+  const h = location.hash.replace(/^#\/?/, "");
+  const [a, b] = h.split("/");
+  V = a === "trip" && b ? { name: "trip", id: decodeURIComponent(b) } : a === "spots" ? { name: "spots" } : a === "settings" ? { name: "settings" } : { name: "list" };
+  closeSheet(); closeViewer();
+  render(); window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+function render() {
+  load();
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === (V.name === "trip" ? "list" : V.name)));
+  const v = $("#view");
+  if (V.name === "trip") { const t = tripById(V.id); v.innerHTML = t ? tripView(t) : `<div class="empty">기록을 찾을 수 없어요</div>`; if (t) bindTrip(t); }
+  else if (V.name === "spots") { v.innerHTML = spotsView(); }
+  else if (V.name === "settings") { v.innerHTML = settingsView(); }
+  else { v.innerHTML = listView(); }
+}
+// 앱이 알려주면(자동 시작·종료, 날씨 도착 등) 화면을 새로 그려요. 입력 중이면 끝난 뒤에.
+let pendingRender = false;
+window.onNativeChange = () => {
+  const ae = document.activeElement;
+  if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) || $("#sheet").classList.contains("on")) { pendingRender = true; return; }
+  const y = window.scrollY; render(); window.scrollTo(0, y);
+};
+document.addEventListener("focusout", () => setTimeout(() => { if (pendingRender && !document.activeElement.matches("input,textarea,select") && !$("#sheet").classList.contains("on")) { pendingRender = false; window.onNativeChange(); } }, 300));
+window.onNativeOpenTrip = id => { location.hash = "#/trip/" + encodeURIComponent(id); };
+setInterval(() => document.querySelectorAll("[data-live]").forEach(el => el.textContent = fmtDur(Date.now() - Number(el.dataset.live))), 20000);
+
+/* =================== 일기 목록 =================== */
+function catchSummary(t) {
+  const m = {}; (t.catches || []).forEach(c => { const k = c.species || "기타"; m[k] = (m[k] || 0) + (Number(c.count) || 1); });
+  return Object.entries(m).map(([k, n]) => `${k} ${n}`).join(", ");
+}
+function chipsFor(t) {
+  const r = summarize(t), mt = multtae(t.start), out = [];
+  if (r) { const [ic] = WMO(r.code); out.push(`${ic} ${f0(r.tMax)}°`); if (num(r.wave)) out.push(`🌊 ${f1(r.wave)}m`); if (num(r.wind)) out.push(`💨 ${f1(r.wind)}m/s`); }
+  out.push(`${mt.moon} ${mt.name}`);
+  return out.map(x => `<span class="chip">${esc(x)}</span>`).join("");
+}
+function listView() {
+  const act = activeTrip();
+  const st = JSON.parse(A.permState());
+  let h = "";
+  if (!st.background || !D.spots.length) {
+    h += `<div class="banner">🛰️ <b>자동 기록 준비</b><br>${!D.spots.length ? "자주 가는 낚시 포인트를 등록하면, 도착할 때 자동으로 기록이 시작돼요." : "위치 권한을 <b>항상 허용</b>으로 바꿔야 자동 기록이 돼요."}
+      <div style="margin-top:8px"><a class="link" href="${!D.spots.length ? "#/spots" : "#/settings"}">${!D.spots.length ? "포인트 등록하기 →" : "설정하러 가기 →"}</a></div></div>`;
+  }
+  if (act) {
+    h += `<div class="card hero">
+      <div class="mute">${act.auto ? "자동 기록 중" : "기록 중"} · ${esc(tripName(act))}</div>
+      <div class="timer" data-live="${act.start}">${fmtDur(Date.now() - act.start)}</div>
+      <div class="mute">${fmtTime(act.start)} 부터 · ${act.auto ? "포인트를 떠나면 자동으로 끝나요" : "끝나면 아래 버튼을 눌러 주세요"}</div>
+      <div class="chips">${chipsFor(act)}</div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn ghost" style="color:#fff;border-color:rgba(255,255,255,.35)" onclick="location.hash='#/trip/${encodeURIComponent(act.id)}'">📷 사진·조과</button>
+        <button class="btn coral" onclick="endTrip('${act.id}')">낚시 끝</button>
+      </div></div>`;
+  } else {
+    h += `<button class="btn big" onclick="startTrip()">🎣 지금 낚시 시작</button>
+      <div style="text-align:center;margin:10px 0 4px"><a class="link" href="javascript:pastTripSheet()">+ 지난 낚시 직접 추가</a></div>`;
+  }
+  const done = D.trips.filter(t => t.status !== "active").sort((a, b) => b.start - a.start);
+  const yr = new Date().getFullYear(), thisYear = done.filter(t => new Date(t.start).getFullYear() === yr);
+  const hours = thisYear.reduce((s, t) => s + (tripEnd(t) - t.start), 0) / 3600000;
+  const fish = thisYear.reduce((s, t) => s + (t.catches || []).reduce((a, c) => a + (Number(c.count) || 1), 0), 0);
+  if (done.length) h += `<h2>${yr}년</h2><div class="stat"><div><b>${thisYear.length}</b><span>출조</span></div><div><b>${Math.round(hours)}</b><span>시간</span></div><div><b>${fish}</b><span>마리</span></div></div>`;
+  let month = "";
+  for (const t of done) {
+    const d = new Date(t.start), mk = `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+    if (mk !== month) { month = mk; h += `<h2>${mk}</h2>`; }
+    const ph = (t.photos || [])[0], cs = catchSummary(t);
+    h += `<a class="card trip" href="#/trip/${encodeURIComponent(t.id)}">
+      <div class="thumb" ${ph ? `style="background-image:url('${photoUrl(ph)}')"` : ""}>${ph ? "" : "🐟"}</div>
+      <div style="flex:1;min-width:0">
+        <div class="t1">${esc(tripName(t))}${t.rating ? ` <span style="color:#F2A900">${"★".repeat(t.rating)}</span>` : ""}</div>
+        <div class="t2">${fmtDate(t.start)} · ${fmtTime(t.start)}–${fmtTime(tripEnd(t))} · ${fmtDur(tripEnd(t) - t.start)}</div>
+        ${cs ? `<div class="t2" style="color:var(--ink)">🐟 ${esc(cs)}</div>` : ""}
+        <div class="chips">${chipsFor(t)}</div>
+      </div></a>`;
+  }
+  if (!done.length && !act) h += `<div class="empty">아직 기록이 없어요.<br>첫 낚시를 시작해 보세요!</div>`;
+  return h;
+}
+
+/* =================== 시작·종료 =================== */
+async function startTrip() {
+  toast("현재 위치 확인 중…", 8000);
+  let loc; try { loc = await getLoc(); } catch (e) { locErr(e); return; }
+  const sp = nearestSpot(loc.lat, loc.lon);
+  const id = A.startTrip(String(loc.lat), String(loc.lon), sp ? sp.id : "");
+  load(); toast(sp ? `${sp.name}에서 기록을 시작했어요` : "기록을 시작했어요");
+  location.hash = "#/trip/" + encodeURIComponent(id);
+  if (!sp) setTimeout(() => registerSpotSheet(id, loc), 400);
+}
+function endTrip(id) {
+  if (!confirm("낚시를 끝낼까요?")) return;
+  A.endTrip(id); load(); toast("수고하셨어요! 날씨·물때 정보를 정리하고 있어요");
+  if (V.name === "trip") render(); else location.hash = "#/trip/" + encodeURIComponent(id);
+}
+function registerSpotSheet(tripId, loc) {
+  openSheet(`<h3>📍 이곳을 낚시 포인트로 등록할까요?</h3>
+    <div class="mute">등록해 두면 다음에 여기 오면 자동으로 기록이 시작되고, 떠나면 자동으로 끝나요.</div>
+    <label>포인트 이름</label><input id="spName" value="${esc(loc.place || "")}" placeholder="예: 오천항 방파제">
+    <label>감지 반경</label>${radiusSelect(D.settings.radius || 300)}
+    <div class="row" style="margin-top:16px"><button class="btn ghost" onclick="closeSheet()">나중에</button><button class="btn" id="spOk">등록</button></div>`);
+  $("#spOk").onclick = () => {
+    const name = $("#spName").value.trim() || "내 포인트";
+    const sid = A.saveSpot(JSON.stringify({ name, lat: loc.lat, lon: loc.lon, radius: Number($("#spRad").value), auto: true }));
+    if (tripId) A.updateTrip(tripId, JSON.stringify({ spotId: sid, spotName: name }));
+    closeSheet(); toast("포인트를 등록했어요"); render();
+  };
+}
+function radiusSelect(v) {
+  return `<select id="spRad">${[150, 200, 300, 500, 800, 1200].map(r => `<option value="${r}" ${r == v ? "selected" : ""}>${r}m${r === 300 ? " (보통)" : r <= 200 ? " (작은 방파제)" : r >= 800 ? " (넓은 해변·갯바위)" : ""}</option>`).join("")}</select>`;
+}
+function pastTripSheet() {
+  const now = new Date(); now.setMinutes(0, 0, 0);
+  const s = now.getTime() - 4 * 3600000;
+  openSheet(`<h3>지난 낚시 추가</h3>
+    <label>포인트</label><select id="ptSpot">${D.spots.map(sp => `<option value="${sp.id}">${esc(sp.name)}</option>`).join("")}<option value="">현재 위치 사용</option></select>
+    <label>시작</label><input type="datetime-local" id="ptS" value="${toLocalInput(s)}">
+    <label>끝</label><input type="datetime-local" id="ptE" value="${toLocalInput(now.getTime())}">
+    <div class="mute" style="margin-top:8px">날씨·파도·물때도 그날 기준으로 찾아 붙여요.</div>
+    <div class="row" style="margin-top:16px"><button class="btn ghost" onclick="closeSheet()">취소</button><button class="btn" id="ptOk">추가</button></div>`);
+  $("#ptOk").onclick = async () => {
+    const st = new Date($("#ptS").value).getTime(), en = new Date($("#ptE").value).getTime();
+    if (!(en > st)) { toast("끝 시각이 시작보다 늦어야 해요"); return; }
+    let sp = D.spots.find(x => x.id === $("#ptSpot").value), lat, lon, name = "";
+    if (sp) { lat = sp.lat; lon = sp.lon; name = sp.name; }
+    else { try { const l = await getLoc(); lat = l.lat; lon = l.lon; name = l.place || ""; } catch (e) { locErr(e); return; } }
+    const id = A.addPastTrip(JSON.stringify({ start: st, end: en, lat, lon, spotId: sp ? sp.id : "", spotName: name }));
+    closeSheet(); location.hash = "#/trip/" + encodeURIComponent(id);
+  };
+}
+
+/* =================== 낚시 일기 상세 =================== */
+function tideSvg(r, t) {
+  const s0 = new Date(t.start); s0.setHours(0, 0, 0, 0);
+  const e0 = new Date(tripEnd(t)); e0.setHours(24, 0, 0, 0);
+  const from = s0.getTime(), to = e0.getTime();
+  const pts = r.tideTimes.map((x, i) => [parseT(x), r.tideVals[i]]).filter(p => p[0] >= from && p[0] <= to && num(p[1]));
+  if (pts.length < 3) return "";
+  const W = 320, Hh = 112, lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])), span = (hi - lo) || 1;
+  const X = ms => ((ms - from) / (to - from)) * W, Y = v => 14 + (1 - (v - lo) / span) * (Hh - 46);
+  const line = pts.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ");
+  const sx = X(t.start), ex = X(tripEnd(t));
+  let marks = "";
+  r.ext.filter(x => x.t >= from && x.t <= to).forEach(x => {
+    marks += `<circle cx="${X(x.t).toFixed(1)}" cy="${Y(x.v).toFixed(1)}" r="3" fill="${x.hi ? "#0E4D64" : "#E8735A"}"/>
+      <text x="${X(x.t).toFixed(1)}" y="${x.hi ? Y(x.v) - 5 : Y(x.v) + 13}" font-size="9" text-anchor="middle" fill="#6B7C82">${fmtTime(x.t)}</text>`;
+  });
+  let ticks = ""; for (let ms = from; ms <= to; ms += 6 * 3600000) ticks += `<text x="${X(ms)}" y="${Hh - 2}" font-size="9" fill="#9AA8AD" text-anchor="${ms === from ? "start" : ms >= to ? "end" : "middle"}">${new Date(ms).getHours()}시</text>`;
+  return `<svg class="tide" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none">
+    <rect x="${sx}" y="0" width="${Math.max(2, ex - sx)}" height="${Hh - 14}" fill="#E8735A" opacity=".13" rx="4"/>
+    <polyline points="${line}" fill="none" stroke="#0E4D64" stroke-width="2"/>${marks}${ticks}</svg>`;
+}
+function condView(t) {
+  const mt = multtae(t.start), r = summarize(t);
+  let h = `<div class="card"><h3>바다 상황</h3>`;
+  if (!r) {
+    h += `<div class="mute" style="margin-bottom:10px">${t.weatherError ? "날씨 정보를 가져오지 못했어요." : "날씨·파도 정보를 가져오는 중이에요. 인터넷이 연결되면 자동으로 채워져요."}
+      <a class="link" href="javascript:A.refreshWeather('${t.id}');toast('다시 가져오는 중…')">다시 시도</a></div>`;
+  }
+  h += `<div class="grid">`;
+  if (r) {
+    const [ic, lb] = WMO(r.code), changed = r.codeStart != null && WMO(r.codeStart)[1] !== WMO(r.codeEnd)[1];
+    const pt = num(r.pStart) && num(r.pEnd) ? (r.pEnd - r.pStart > 1 ? " ↗" : r.pEnd - r.pStart < -1 ? " ↘" : " →") : "";
+    h += `<div class="cond"><span>날씨</span><b>${ic} ${changed ? `${WMO(r.codeStart)[1]}→${WMO(r.codeEnd)[1]}` : lb}</b><span>${f0(r.tMin)}~${f0(r.tMax)}°C${r.rain > 0.1 ? ` · 비 ${f1(r.rain)}mm` : ""}</span></div>
+      <div class="cond"><span>바람</span><b>💨 ${dirName(r.windDir)} ${f1(r.wind)}m/s</b><span>돌풍 최대 ${f1(r.gust)}m/s</span></div>
+      <div class="cond"><span>파도</span><b>🌊 ${num(r.wave) ? f1(r.wave) + "m" : "-"}</b><span>${num(r.wave) ? `${waveWord(r.wave)} · 주기 ${f0(r.period)}초 · ${dirName(r.waveDir)}` : "자료 없음"}</span></div>
+      <div class="cond"><span>수온 · 기압</span><b>🌡️ ${num(r.sst) ? f1(r.sst) + "°C" : "-"}</b><span>${num(r.pStart) ? f0(r.pStart) + "hPa" + pt : "-"}</span></div>`;
+  }
+  h += `<div class="cond" style="grid-column:1/-1"><span>물때 (서해 8물때식 · 음력 ${mt.lunar}일)</span><b>${mt.moon} ${mt.name}${r && r.tideDir ? ` · 시작할 때 ${r.tideDir}` : ""}</b><span>${mt.phase}</span></div></div>`;
+  if (r && r.ext) {
+    const day0 = new Date(t.start); day0.setHours(0, 0, 0, 0);
+    const day1 = new Date(tripEnd(t)); day1.setHours(24, 0, 0, 0);
+    const ex = r.ext.filter(x => x.t >= day0 && x.t < day1);
+    h += `<h3 style="margin-top:14px">조위 (물 높이) <span style="font-weight:400">— 색칠한 부분이 낚시한 시간</span></h3>${tideSvg(r, t)}
+      <div class="tidelist">${ex.map(x => { const inn = x.t >= t.start && x.t <= tripEnd(t); return `<div class="${inn ? "in" : ""}"><span>${x.hi ? "▲ 만조" : "▼ 간조"} ${fmtTime(x.t)}${inn ? " · 낚시 중" : ""}</span><span>${x.v >= 0 ? "+" : ""}${f1(x.v)}m</span></div>`; }).join("")}</div>`;
+  }
+  h += `<div class="mute" style="margin-top:10px;font-size:11px">날씨·파도·조위: Open-Meteo 예보모델 추정값(실측 아님). 물때: 음력 계산.</div></div>`;
+  return h;
+}
+function tripView(t) {
+  const act = t.status === "active", e = tripEnd(t);
+  let h = `<div class="card ${act ? "hero" : ""}">
+    <div class="row" style="align-items:flex-start"><div>
+      <div style="font-size:19px;font-weight:800">${esc(tripName(t))}${act ? ` <span class="badge live">기록 중</span>` : t.auto ? ` <span class="badge">자동</span>` : ""}</div>
+      <div class="${act ? "mute" : "mute"}">${fmtDate(t.start)}</div></div>
+      <button class="btn small ghost" style="flex:none${act ? ";color:#fff;border-color:rgba(255,255,255,.35)" : ""}" onclick="editTimeSheet('${t.id}')">수정</button></div>
+    ${act ? `<div class="timer" data-live="${t.start}">${fmtDur(Date.now() - t.start)}</div><div class="mute">${fmtTime(t.start)} 부터</div>
+      <button class="btn coral big" style="margin-top:12px" onclick="endTrip('${t.id}')">낚시 끝</button>`
+      : `<div style="font-size:22px;font-weight:800;margin-top:6px">${fmtTime(t.start)} – ${fmtTime(e)}</div><div class="mute">낚시 시간 ${fmtDur(e - t.start)}</div>`}
+    ${!t.spotId ? `<div style="margin-top:10px"><a class="link" ${act ? 'style="color:#fff"' : ""} href="javascript:registerSpotSheet('${t.id}',{lat:${Number(t.lat)},lon:${Number(t.lon)},place:${esc(JSON.stringify(t.spotName || ""))}})">📍 이곳을 포인트로 등록</a></div>` : ""}
+  </div>`;
+  h += condView(t);
+  // 조과
+  h += `<div class="card"><h3>조과 🐟</h3>`;
+  const cs = t.catches || [];
+  h += cs.length ? cs.map((c, i) => `<div class="catch" onclick="catchSheet('${t.id}',${i})"><div><b>${esc(c.species || "어종 미정")}</b> ${Number(c.count) > 1 ? `× ${esc(c.count)}` : ""}${c.size ? ` · ${esc(c.size)}cm` : ""}
+      <div class="mute">${[c.time, c.bait].filter(Boolean).map(esc).join(" · ")}</div></div><span class="mute">›</span></div>`).join("")
+    : `<div class="mute">아직 없어요. 꽝도 기록이에요!</div>`;
+  h += `<button class="btn ghost" style="width:100%;margin-top:10px" onclick="catchSheet('${t.id}',-1)">+ 조과 추가</button></div>`;
+  // 사진
+  h += `<div class="card"><h3>사진 📷</h3><div class="photos">${(t.photos || []).map(p => `<img src="${photoUrl(p)}" loading="lazy" onclick="openViewer('${t.id}','${esc(p)}')">`).join("")}</div>
+    <div class="row" style="margin-top:${(t.photos || []).length ? 10 : 0}px"><button class="btn ghost" onclick="pickPhoto('cam','${t.id}')">📷 촬영</button><button class="btn ghost" onclick="pickPhoto('gal','${t.id}')">🖼️ 앨범</button></div></div>`;
+  // 메모
+  h += `<div class="card"><h3>오늘의 손맛</h3><div class="stars" id="stars">${[1, 2, 3, 4, 5].map(n => `<span data-n="${n}" class="${n <= (t.rating || 0) ? "on" : ""}">★</span>`).join("")}</div>
+    <label>채비 · 미끼</label><textarea id="fTackle" style="min-height:56px" placeholder="예: 0.8호 구멍찌, 크릴 + 밑밥">${esc(t.tackle)}</textarea>
+    <label>일기</label><textarea id="fNotes" placeholder="물색, 입질 시간대, 같이 간 사람, 다음에 시도해 볼 것…">${esc(t.notes)}</textarea></div>`;
+  h += `<button class="btn danger" style="width:100%" onclick="deleteTrip('${t.id}')">이 기록 삭제</button>`;
+  return h;
+}
+function bindTrip(t) {
+  const sv = (id, key) => { const el = $(id); el.addEventListener("change", () => { A.updateTrip(t.id, JSON.stringify({ [key]: el.value })); load(); toast("저장했어요", 1200); }); };
+  sv("#fTackle", "tackle"); sv("#fNotes", "notes");
+  $("#stars").onclick = e => { const n = Number(e.target.dataset.n); if (!n) return; const cur = (tripById(t.id) || {}).rating || 0; A.updateTrip(t.id, JSON.stringify({ rating: n === cur ? 0 : n })); render(); };
+}
+function deleteTrip(id) { if (!confirm("이 낚시 기록과 사진을 모두 지울까요?")) return; A.deleteTrip(id); location.hash = "#/"; }
+function editTimeSheet(id) {
+  const t = tripById(id), act = t.status === "active";
+  openSheet(`<h3>기록 수정</h3>
+    <label>포인트 이름</label><input id="etName" value="${esc(t.spotName || "")}">
+    <label>시작</label><input type="datetime-local" id="etS" value="${toLocalInput(t.start)}">
+    ${act ? "" : `<label>끝</label><input type="datetime-local" id="etE" value="${toLocalInput(tripEnd(t))}">`}
+    <div class="row" style="margin-top:16px"><button class="btn ghost" onclick="closeSheet()">취소</button><button class="btn" id="etOk">저장</button></div>`);
+  $("#etOk").onclick = () => {
+    const p = { spotName: $("#etName").value.trim() }, st = new Date($("#etS").value).getTime();
+    if (st && st !== t.start) p.start = st;
+    if (!act) { const en = new Date($("#etE").value).getTime(); if (!(en > (p.start || t.start))) { toast("끝 시각이 시작보다 늦어야 해요"); return; } if (en !== t.end) p.end = en; }
+    A.updateTrip(id, JSON.stringify(p)); closeSheet(); render();
+  };
+}
+function catchSheet(id, i) {
+  const t = tripById(id), c = i >= 0 ? t.catches[i] : { count: 1, time: fmtTime(Math.min(Date.now(), tripEnd(t))) };
+  openSheet(`<h3>${i >= 0 ? "조과 수정" : "조과 추가"}</h3>
+    <label>어종</label><input id="cSp" list="fishList" value="${esc(c.species || "")}" placeholder="예: 감성돔">
+    <div class="row"><div><label>마릿수</label><input id="cN" type="number" min="1" value="${esc(c.count || 1)}"></div>
+      <div><label>크기(cm)</label><input id="cSz" type="number" step="0.5" value="${esc(c.size || "")}"></div>
+      <div><label>시각</label><input id="cT" type="time" value="${esc(c.time || "")}"></div></div>
+    <label>미끼 · 채비</label><input id="cB" value="${esc(c.bait || "")}" placeholder="예: 크릴, 갯지렁이, 에기 3.5호">
+    <div class="row" style="margin-top:16px">${i >= 0 ? `<button class="btn danger" id="cDel">삭제</button>` : `<button class="btn ghost" onclick="closeSheet()">취소</button>`}<button class="btn" id="cOk">저장</button></div>`);
+  $("#cOk").onclick = () => {
+    const list = (t.catches || []).slice();
+    const n = { species: $("#cSp").value.trim(), count: Math.max(1, Number($("#cN").value) || 1), size: $("#cSz").value, time: $("#cT").value, bait: $("#cB").value.trim() };
+    if (i >= 0) list[i] = n; else list.push(n);
+    A.updateTrip(id, JSON.stringify({ catches: list })); closeSheet(); render();
+  };
+  if (i >= 0) $("#cDel").onclick = () => { const list = t.catches.slice(); list.splice(i, 1); A.updateTrip(id, JSON.stringify({ catches: list })); closeSheet(); render(); };
+}
+
+/* =================== 사진 =================== */
+let photoTrip = null;
+function pickPhoto(kind, id) { photoTrip = id; const el = $(kind === "cam" ? "#camIn" : "#galIn"); el.value = ""; el.click(); }
+async function shrink(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85).split(",")[1];
+}
+async function onPhotos(e) {
+  const files = [...e.target.files]; if (!files.length || !photoTrip) return;
+  toast(`사진 ${files.length}장 저장 중…`, 20000);
+  let ok = 0;
+  for (const f of files) { try { if (A.savePhoto(photoTrip, await shrink(f))) ok++; } catch (err) { } }
+  toast(ok ? `사진 ${ok}장 추가했어요` : "사진을 저장하지 못했어요"); render();
+}
+$("#camIn").onchange = onPhotos; $("#galIn").onchange = onPhotos;
+let viewing = null;
+function openViewer(id, p) { viewing = { id, p }; $("#viewerImg").src = photoUrl(p); $("#viewer").classList.add("on"); }
+function closeViewer() { $("#viewer").classList.remove("on"); viewing = null; }
+$("#vClose").onclick = closeViewer;
+$("#vDel").onclick = () => { if (viewing && confirm("이 사진을 지울까요?")) { A.deletePhoto(viewing.id, viewing.p); closeViewer(); render(); } };
+
+/* =================== 시트(아래에서 올라오는 창) =================== */
+function openSheet(html) { $("#sheetIn").innerHTML = html; $("#sheet").classList.add("on"); }
+function closeSheet() { $("#sheet").classList.remove("on"); if (pendingRender) { pendingRender = false; setTimeout(window.onNativeChange, 50); } }
+$("#sheet").onclick = e => { if (e.target.id === "sheet") closeSheet(); };
+
+/* =================== 포인트 =================== */
+function spotsView() {
+  let h = `<div class="card"><div class="mute">등록한 포인트 반경 안에 <b>${D.settings.loiterMin || 10}분</b> 이상 머물면 기록이 자동으로 시작되고, 벗어나면 끝나요.
+    위치는 휴대폰이 원래 쓰는 기지국·Wi-Fi 신호로 확인해서 배터리를 거의 쓰지 않아요.</div>
+    <button class="btn big" style="margin-top:12px" onclick="addSpotHere()">📍 지금 위치를 포인트로 등록</button></div>`;
+  if (!D.spots.length) return h + `<div class="empty">아직 등록한 포인트가 없어요.<br>바닷가에 도착했을 때 위 버튼을 눌러 주세요.</div>`;
+  h += `<h2>내 포인트 ${D.spots.length}곳</h2>`;
+  for (const s of D.spots) {
+    const n = D.trips.filter(t => t.spotId === s.id).length;
+    h += `<div class="card" onclick="spotSheet('${s.id}')"><div class="row"><div><b>${esc(s.name)}</b>
+      <div class="mute">반경 ${s.radius}m · 출조 ${n}회 · ${s.auto === false ? "자동 기록 꺼짐" : "자동 기록 켜짐"}</div></div><span class="mute" style="flex:none">›</span></div></div>`;
+  }
+  return h + `<div class="mute" style="text-align:center">포인트는 최대 100곳까지 자동 감시돼요.</div>`;
+}
+async function addSpotHere() {
+  toast("현재 위치 확인 중…", 8000);
+  let loc; try { loc = await getLoc(); } catch (e) { locErr(e); return; }
+  const near = nearestSpot(loc.lat, loc.lon);
+  if (near) { toast(`이미 등록된 포인트(${near.name}) 안이에요`, 3000); return; }
+  toast(`위치 정확도 약 ${Math.round(loc.acc || 0)}m`, 2000);
+  registerSpotSheet(null, loc);
+}
+function spotSheet(id) {
+  const s = D.spots.find(x => x.id === id);
+  openSheet(`<h3>포인트 수정</h3>
+    <label>이름</label><input id="spName" value="${esc(s.name)}">
+    <label>감지 반경</label>${radiusSelect(s.radius)}
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="spAuto" style="width:auto" ${s.auto === false ? "" : "checked"}> 도착하면 자동으로 기록</label>
+    <div style="margin:10px 0"><a class="link" href="https://maps.google.com/?q=${s.lat},${s.lon}">🗺️ 지도에서 보기</a></div>
+    <div class="row" style="margin-top:12px"><button class="btn danger" id="spDel">삭제</button><button class="btn" id="spOk">저장</button></div>`);
+  $("#spOk").onclick = () => { A.saveSpot(JSON.stringify({ id, name: $("#spName").value.trim() || s.name, lat: s.lat, lon: s.lon, radius: Number($("#spRad").value), auto: $("#spAuto").checked })); closeSheet(); render(); };
+  $("#spDel").onclick = () => { if (confirm(`'${s.name}' 포인트를 지울까요? (지난 기록은 남아요)`)) { A.deleteSpot(id); closeSheet(); render(); } };
+}
+
+/* =================== 설정 =================== */
+function settingsView() {
+  const p = JSON.parse(A.permState()), S = D.settings;
+  const item = (ok, title, desc, fn, btn) => `<div class="check"><div class="ic">${ok ? "✅" : "⚪"}</div><div class="tx"><b>${title}</b><div class="mute">${desc}</div></div>${ok ? "" : `<button class="btn small" onclick="${fn}">${btn}</button>`}</div>`;
+  return `<div class="card"><h3>자동 기록 준비</h3>
+    ${item(p.fine, "위치 권한", "현재 위치로 포인트를 등록해요", "A.requestLocation()", "허용")}
+    ${item(p.background, "위치 '항상 허용'", "앱을 닫아도 포인트 도착·이탈을 알 수 있어요. 열리는 화면에서 <b>항상 허용</b>을 골라 주세요.", "A.requestBackground()", "설정")}
+    ${item(p.notify, "알림", "도착·종료를 알려드려요", "A.requestNotify()", "허용")}
+    ${item(p.battery, "배터리 최적화 제외", "삼성 등 일부 휴대폰에서 자동 기록이 멈추지 않게 해요", "A.requestBattery()", "설정")}
+  </div>
+  <div class="card"><h3>자동 기록 기준</h3>
+    <label>포인트에 이만큼 머물면 낚시로 기록 (지나가는 길은 제외)</label>
+    <select id="setLoiter">${[5, 10, 15, 20, 30].map(m => `<option value="${m}" ${m == S.loiterMin ? "selected" : ""}>${m}분</option>`).join("")}</select>
+    <label>새 포인트 기본 반경</label>
+    <select id="setRad">${[150, 200, 300, 500, 800].map(m => `<option value="${m}" ${m == S.radius ? "selected" : ""}>${m}m</option>`).join("")}</select>
+    <div class="mute" style="margin-top:8px">포인트를 벗어났다가 40분 안에 돌아오면 같은 낚시로 이어서 기록해요.</div>
+  </div>
+  <div class="card"><h3>백업</h3>
+    <div class="mute">기록과 사진을 zip 파일 하나로 <b>다운로드/낚시일기</b> 폴더에 저장해요. 휴대폰을 바꿀 때 불러오면 돼요.</div>
+    <div class="row" style="margin-top:10px"><button class="btn" onclick="A.exportBackup();toast('백업 파일 만드는 중…',10000)">백업 저장</button><button class="btn ghost" onclick="A.importBackup()">불러오기</button></div>
+  </div>
+  <div class="card"><h3>정보 출처</h3><div class="mute">
+    • 날씨·바람·파도·수온·조위: <a class="link" href="https://open-meteo.com">Open-Meteo</a> (무료, 예보모델 추정값)<br>
+    • 물때: 음력 날짜로 계산 (서해 기준 8물때식). 남해·동해 7물때식과는 하루 정도 다를 수 있어요.<br>
+    • 카메라로 찍은 원본 사진은 갤러리 <b>Pictures/낚시일기</b>에도 남아요.</div></div>`;
+}
+document.addEventListener("change", e => {
+  if (e.target.id === "setLoiter" || e.target.id === "setRad") {
+    A.saveSettings(JSON.stringify({ loiterMin: Number($("#setLoiter").value), radius: Number($("#setRad").value) })); load(); toast("저장했어요", 1200);
+  }
+});
+window.onNativeExport = p => toast(p ? `저장했어요: ${p}` : "백업에 실패했어요", 4000);
+window.onNativeImport = n => { toast(n < 0 ? "불러오지 못했어요" : `기록 ${n}개를 불러왔어요`, 3000); render(); };
+
+/* =================== 시작 =================== */
+route();
+const open0 = A.consumeOpenTrip && A.consumeOpenTrip();
+if (open0) location.hash = "#/trip/" + encodeURIComponent(open0);
+
+/* =================== 브라우저 미리보기용 가짜 앱 =================== */
+function makeMock() {
+  const K = "fishlog-mock";
+  let st = JSON.parse(localStorage.getItem(K) || "null");
+  const pad = n => String(n).padStart(2, "0");
+  const fakeW = (s) => {
+    const d0 = new Date(s); d0.setHours(0, 0, 0, 0); const times = [], m = [], hrs = [];
+    for (let i = -24; i < 48; i++) { const d = new Date(d0.getTime() + i * 3600000); const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`; times.push(iso); m.push(Math.round(Math.cos((i - 5.7) / 12.42 * 2 * Math.PI) * 180) / 100); if (i >= 0 && i < 24) hrs.push(iso); }
+    const n = hrs.length, r = (a, b) => Array.from({ length: n }, (_, i) => Math.round((a + (b - a) * Math.sin(i / 5)) * 10) / 10);
+    return { fetchedAt: Date.now(), forecast: { hourly: { time: hrs, temperature_2m: r(9, 15), weather_code: hrs.map((_, i) => i < 12 ? 1 : 3), wind_speed_10m: r(2, 5), wind_direction_10m: hrs.map(() => 315), wind_gusts_10m: r(5, 9), precipitation: hrs.map(() => 0), pressure_msl: r(1021, 1018) } },
+      marine: { hourly: { time: times, wave_height: times.map(() => 0.7), wave_period: times.map(() => 6), wave_direction: times.map(() => 290), sea_surface_temperature: times.map(() => 16.2), sea_level_height_msl: m } } };
+  };
+  if (!st) {
+    const now = Date.now(), d = 86400000;
+    st = { spots: [{ id: "s1", name: "오천항 방파제", lat: 36.44, lon: 126.52, radius: 300, auto: true }], trips: [
+      { id: "t1", spotId: "s1", spotName: "오천항 방파제", lat: 36.44, lon: 126.52, start: now - 6 * d - 5 * 3600000, end: now - 6 * d - 3600000, status: "done", auto: true, rating: 4, tackle: "1호 구멍찌, 크릴", notes: "들물 시작하고 입질 집중.", catches: [{ species: "감성돔", count: 1, size: "38", time: "07:20", bait: "크릴" }, { species: "볼락", count: 6, size: "", time: "", bait: "" }], photos: [] },
+      { id: "t2", spotId: "", spotName: "대천 갯바위", lat: 36.3, lon: 126.5, start: now - 20 * d, end: now - 20 * d + 3 * 3600000, status: "done", auto: false, rating: 0, tackle: "", notes: "", catches: [], photos: [] }] };
+    st.trips.forEach(t => t.weather = fakeW(t.start));
+  }
+  const save = () => localStorage.setItem(K, JSON.stringify(st));
+  const ch = () => setTimeout(() => window.onNativeChange && window.onNativeChange(), 10);
+  return {
+    getData: () => JSON.stringify({ trips: st.trips, spots: st.spots, settings: { loiterMin: 10, radius: 300 } }),
+    consumeOpenTrip: () => "", permState: () => JSON.stringify({ fine: true, background: false, notify: true, battery: false }),
+    startTrip: (la, lo, sid) => { const sp = st.spots.find(s => s.id === sid); const t = { id: "t" + Date.now(), lat: +la, lon: +lo, spotId: sid, spotName: sp ? sp.name : "", start: Date.now() - 95 * 60000, status: "active", auto: !!sp, catches: [], photos: [], notes: "", tackle: "", rating: 0 }; t.weather = fakeW(t.start); st.trips.push(t); save(); return t.id; },
+    endTrip: id => { const t = st.trips.find(x => x.id === id); t.end = Date.now(); t.status = "done"; save(); },
+    deleteTrip: id => { st.trips = st.trips.filter(x => x.id !== id); save(); },
+    addPastTrip: j => { const o = JSON.parse(j); const t = Object.assign({ id: "t" + o.start, status: "done", catches: [], photos: [], notes: "", tackle: "", rating: 0 }, o); t.weather = fakeW(t.start); st.trips.push(t); save(); return t.id; },
+    updateTrip: (id, p) => { Object.assign(st.trips.find(x => x.id === id), JSON.parse(p)); save(); },
+    refreshWeather: () => { }, savePhoto: (id, b) => { const n = "data:image/jpeg;base64," + b; st.trips.find(x => x.id === id).photos.push(n); save(); return "p"; },
+    deletePhoto: (id, n) => { const t = st.trips.find(x => x.id === id); t.photos = t.photos.filter(x => x !== n); save(); },
+    photoUrl: n => n,
+    saveSpot: j => { const o = JSON.parse(j); if (!o.id) { o.id = "s" + Date.now(); st.spots.push(o); } else Object.assign(st.spots.find(s => s.id === o.id), o); save(); return o.id; },
+    deleteSpot: id => { st.spots = st.spots.filter(s => s.id !== id); save(); },
+    saveSettings: () => { }, getLocation: () => setTimeout(() => window.onNativeLocation(JSON.stringify({ ok: true, lat: 36.2, lon: 126.6, acc: 12, place: "보령시 무창포" })), 300),
+    requestLocation() { }, requestBackground() { }, requestNotify() { }, requestBattery() { }, openAppSettings() { }, exportBackup() { }, importBackup() { }
+  };
+}
+</script>
+</body>
+</html>
