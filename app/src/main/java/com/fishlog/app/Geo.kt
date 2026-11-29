@@ -71,7 +71,7 @@ object Geo {
                     .setRequestId(s.optString("id"))
                     .setCircularRegion(
                         s.optDouble("lat"), s.optDouble("lon"),
-                        s.optInt("radius", Store.defaultRadius(ctx)).coerceIn(100, 3000).toFloat()
+                        s.optInt("radius", Store.defaultRadius(ctx)).coerceIn(50, 3000).toFloat()
                     )
                     .setExpirationDuration(Geofence.NEVER_EXPIRE)
                     .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_DWELL or Geofence.GEOFENCE_TRANSITION_EXIT)

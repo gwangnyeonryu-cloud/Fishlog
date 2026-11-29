@@ -314,7 +314,8 @@ setInterval(() => document.querySelectorAll("[data-live]").forEach(el => el.text
 /* =================== 일기 목록 =================== */
 function catchSummary(t) {
   const m = {}; (t.catches || []).forEach(c => { const k = c.species || "기타"; m[k] = (m[k] || 0) + (Number(c.count) || 1); });
-  return Object.entries(m).map(([k, n]) => `${k} ${n}`).join(", ");
+  const big = {}; (t.catches || []).forEach(c => { const k = c.species || "기타", z = parseFloat(c.size); if (z > (big[k] || 0)) big[k] = z; });
+  return Object.entries(m).map(([k, n]) => `${k} ${n}${big[k] ? `(${big[k]}cm)` : ""}`).join(", ");
 }
 function chipsFor(t) {
   const r = summarize(t), mt = multtae(t.start), out = [];
@@ -396,7 +397,7 @@ function registerSpotSheet(tripId, loc) {
   };
 }
 function radiusSelect(v) {
-  return `<select id="spRad">${[150, 200, 300, 500, 800, 1200].map(r => `<option value="${r}" ${r == v ? "selected" : ""}>${r}m${r === 300 ? " (보통)" : r <= 200 ? " (작은 방파제)" : r >= 800 ? " (넓은 해변·갯바위)" : ""}</option>`).join("")}</select>`;
+  return `<select id="spRad">${[50, 100, 150, 200, 300, 500, 800, 1200].map(r => `<option value="${r}" ${r == v ? "selected" : ""}>${r}m${r === 50 ? " (좁음 · 감지 오차 큼)" : r === 300 ? " (보통)" : r <= 200 ? " (작은 방파제)" : r >= 800 ? " (넓은 해변·갯바위)" : ""}</option>`).join("")}</select>`;
 }
 function pastTripSheet() {
   const now = new Date(); now.setMinutes(0, 0, 0);
@@ -452,7 +453,7 @@ function condView(t) {
     const pt = num(r.pStart) && num(r.pEnd) ? (r.pEnd - r.pStart > 1 ? " ↗" : r.pEnd - r.pStart < -1 ? " ↘" : " →") : "";
     h += `<div class="cond"><span>날씨</span><b>${ic} ${changed ? `${WMO(r.codeStart)[1]}→${WMO(r.codeEnd)[1]}` : lb}</b><span>${f0(r.tMin)}~${f0(r.tMax)}°C${r.rain > 0.1 ? ` · 비 ${f1(r.rain)}mm` : ""}</span></div>
       <div class="cond"><span>바람</span><b>💨 ${dirName(r.windDir)} ${f1(r.wind)}m/s</b><span>돌풍 최대 ${f1(r.gust)}m/s</span></div>
-      <div class="cond"><span>파도</span><b>🌊 ${num(r.wave) ? f1(r.wave) + "m" : "-"}</b><span>${num(r.wave) ? `${waveWord(r.wave)} · 주기 ${f0(r.period)}초 · ${dirName(r.waveDir)}` : "자료 없음"}</span></div>
+      <div class="cond"><span>파도</span><b>🌊 ${num(r.wave) ? f1(r.wave) + "m" : "-"}${num(r.waveMax) && r.waveMax - r.wave >= 0.1 ? ` <small style="font-weight:600">최대 ${f1(r.waveMax)}m</small>` : ""}</b><span>${num(r.wave) ? `${waveWord(r.wave)} · 주기 ${f0(r.period)}초 · ${dirName(r.waveDir)}` : "자료 없음"}</span></div>
       <div class="cond"><span>수온 · 기압</span><b>🌡️ ${num(r.sst) ? f1(r.sst) + "°C" : "-"}</b><span>${num(r.pStart) ? f0(r.pStart) + "hPa" + pt : "-"}</span></div>`;
   }
   h += `<div class="cond" style="grid-column:1/-1"><span>물때 (서해 8물때식 · 음력 ${mt.lunar}일)</span><b>${mt.moon} ${mt.name}${r && r.tideDir ? ` · 시작할 때 ${r.tideDir}` : ""}</b><span>${mt.phase}</span></div></div>`;
@@ -482,16 +483,22 @@ function tripView(t) {
   // 조과
   h += `<div class="card"><h3>조과 🐟</h3>`;
   const cs = t.catches || [];
-  h += cs.length ? cs.map((c, i) => `<div class="catch" onclick="catchSheet('${t.id}',${i})"><div><b>${esc(c.species || "어종 미정")}</b> ${Number(c.count) > 1 ? `× ${esc(c.count)}` : ""}${c.size ? ` · ${esc(c.size)}cm` : ""}
-      <div class="mute">${[c.time, c.bait].filter(Boolean).map(esc).join(" · ")}</div></div><span class="mute">›</span></div>`).join("")
+  h += cs.length ? cs.map((c, i) => `<div class="catch" onclick="catchSheet('${t.id}',${i})"><div><b>${i + 1}. ${esc(c.species || "어종 미정")}</b>${Number(c.count) > 1 ? ` × ${esc(c.count)}` : ""}${c.size ? ` <b style="color:var(--sea)">${esc(c.size)}cm</b>` : ""}
+      ${c.rig ? `<div style="font-size:13px">🎣 ${esc(c.rig)}</div>` : ""}<div class="mute">${[c.time, c.bait].filter(Boolean).map(esc).join(" · ")}</div></div><span class="mute">›</span></div>`).join("")
     : `<div class="mute">아직 없어요. 꽝도 기록이에요!</div>`;
-  h += `<button class="btn ghost" style="width:100%;margin-top:10px" onclick="catchSheet('${t.id}',-1)">+ 조과 추가</button></div>`;
+  h += `<button class="btn ghost" style="width:100%;margin-top:10px" onclick="catchSheet('${t.id}',-1)">+ 잡은 고기 추가</button></div>`;
+  // 장비
+  const g = t.gear || {}, hasGear = GEAR.some(([k]) => g[k]), prev = !hasGear && lastGear(t);
+  h += `<div class="card"><h3>장비 🎣</h3>
+    ${prev ? `<button class="btn ghost small" style="width:100%;margin-bottom:4px" onclick="copyGear('${t.id}')">↺ 지난번 장비 그대로 불러오기</button>` : ""}
+    ${GEAR.map(([k, lb, ph]) => `<label>${lb}</label><input data-gear="${k}" list="dl-${k}" value="${esc(g[k] || "")}" placeholder="${ph}">${datalist("dl-" + k, pastValues(x => (x.gear || {})[k]))}`).join("")}
+  </div>`;
   // 사진
   h += `<div class="card"><h3>사진 📷</h3><div class="photos">${(t.photos || []).map(p => `<img src="${photoUrl(p)}" loading="lazy" onclick="openViewer('${t.id}','${esc(p)}')">`).join("")}</div>
     <div class="row" style="margin-top:${(t.photos || []).length ? 10 : 0}px"><button class="btn ghost" onclick="pickPhoto('cam','${t.id}')">📷 촬영</button><button class="btn ghost" onclick="pickPhoto('gal','${t.id}')">🖼️ 앨범</button></div></div>`;
   // 메모
   h += `<div class="card"><h3>오늘의 손맛</h3><div class="stars" id="stars">${[1, 2, 3, 4, 5].map(n => `<span data-n="${n}" class="${n <= (t.rating || 0) ? "on" : ""}">★</span>`).join("")}</div>
-    <label>채비 · 미끼</label><textarea id="fTackle" style="min-height:56px" placeholder="예: 0.8호 구멍찌, 크릴 + 밑밥">${esc(t.tackle)}</textarea>
+    <label>채비 메모 · 밑밥</label><textarea id="fTackle" style="min-height:56px" placeholder="예: 크릴 + 집어제 3봉, 수심 6m">${esc(t.tackle)}</textarea>
     <label>일기</label><textarea id="fNotes" placeholder="물색, 입질 시간대, 같이 간 사람, 다음에 시도해 볼 것…">${esc(t.notes)}</textarea></div>`;
   h += `<button class="btn danger" style="width:100%" onclick="deleteTrip('${t.id}')">이 기록 삭제</button>`;
   return h;
@@ -499,6 +506,11 @@ function tripView(t) {
 function bindTrip(t) {
   const sv = (id, key) => { const el = $(id); el.addEventListener("change", () => { A.updateTrip(t.id, JSON.stringify({ [key]: el.value })); load(); toast("저장했어요", 1200); }); };
   sv("#fTackle", "tackle"); sv("#fNotes", "notes");
+  document.querySelectorAll("[data-gear]").forEach(el => el.addEventListener("change", () => {
+    const gear = Object.assign({}, (tripById(t.id) || {}).gear || {});
+    gear[el.dataset.gear] = el.value.trim();
+    A.updateTrip(t.id, JSON.stringify({ gear })); load(); toast("저장했어요", 1200);
+  }));
   $("#stars").onclick = e => { const n = Number(e.target.dataset.n); if (!n) return; const cur = (tripById(t.id) || {}).rating || 0; A.updateTrip(t.id, JSON.stringify({ rating: n === cur ? 0 : n })); render(); };
 }
 function deleteTrip(id) { if (!confirm("이 낚시 기록과 사진을 모두 지울까요?")) return; A.deleteTrip(id); location.hash = "#/"; }
@@ -516,22 +528,40 @@ function editTimeSheet(id) {
     A.updateTrip(id, JSON.stringify(p)); closeSheet(); render();
   };
 }
-function catchSheet(id, i) {
-  const t = tripById(id), c = i >= 0 ? t.catches[i] : { count: 1, time: fmtTime(Math.min(Date.now(), tripEnd(t))) };
-  openSheet(`<h3>${i >= 0 ? "조과 수정" : "조과 추가"}</h3>
+const GEAR = [["rod", "낚싯대", "예: 1-530 구멍찌 낚싯대"], ["reel", "릴", "예: 2500번 LBD"], ["line", "원줄", "예: 나일론 2.5호 / PE 0.8호"], ["leader", "목줄 · 쇼크리더", "예: 카본 1.75호"]];
+function pastValues(fn) {
+  const seen = new Map();
+  D.trips.slice().sort((a, b) => b.start - a.start).forEach(t => { const v = fn(t); (Array.isArray(v) ? v : [v]).forEach(x => { if (x && !seen.has(x)) seen.set(x, 1); }); });
+  return [...seen.keys()].slice(0, 30);
+}
+const datalist = (id, vals) => `<datalist id="${id}">${vals.map(v => `<option value="${esc(v)}"></option>`).join("")}</datalist>`;
+function lastGear(t) {
+  const p = D.trips.filter(x => x.id !== t.id && x.start < t.start && x.gear && GEAR.some(([k]) => x.gear[k])).sort((a, b) => b.start - a.start)[0];
+  return p ? p.gear : null;
+}
+function copyGear(id) { const g = lastGear(tripById(id)); if (!g) return; A.updateTrip(id, JSON.stringify({ gear: g })); render(); toast("지난번 장비를 불러왔어요"); }
+function catchSheet(id, i, carry) {
+  const t = tripById(id), cs = t.catches || [], prev = cs[cs.length - 1] || {};
+  const now = fmtTime(Math.min(Date.now(), tripEnd(t)));
+  const c = i >= 0 ? cs[i] : Object.assign({ time: now, species: prev.species || "", rig: prev.rig || "", bait: prev.bait || "" }, carry || {});
+  openSheet(`<h3>${i >= 0 ? `${i + 1}번째 고기 수정` : `${cs.length + 1}번째 고기`}</h3>
     <label>어종</label><input id="cSp" list="fishList" value="${esc(c.species || "")}" placeholder="예: 감성돔">
-    <div class="row"><div><label>마릿수</label><input id="cN" type="number" min="1" value="${esc(c.count || 1)}"></div>
-      <div><label>크기(cm)</label><input id="cSz" type="number" step="0.5" value="${esc(c.size || "")}"></div>
-      <div><label>시각</label><input id="cT" type="time" value="${esc(c.time || "")}"></div></div>
-    <label>미끼 · 채비</label><input id="cB" value="${esc(c.bait || "")}" placeholder="예: 크릴, 갯지렁이, 에기 3.5호">
-    <div class="row" style="margin-top:16px">${i >= 0 ? `<button class="btn danger" id="cDel">삭제</button>` : `<button class="btn ghost" onclick="closeSheet()">취소</button>`}<button class="btn" id="cOk">저장</button></div>`);
-  $("#cOk").onclick = () => {
-    const list = (t.catches || []).slice();
-    const n = { species: $("#cSp").value.trim(), count: Math.max(1, Number($("#cN").value) || 1), size: $("#cSz").value, time: $("#cT").value, bait: $("#cB").value.trim() };
+    <div class="row"><div><label>크기 (cm)</label><input id="cSz" type="number" inputmode="decimal" step="0.5" value="${esc(c.size || "")}" placeholder="예: 38"></div>
+      <div><label>잡은 시각</label><input id="cT" type="time" value="${esc(c.time || "")}"></div></div>
+    <label>히트 채비</label><input id="cR" list="dl-rig" value="${esc(c.rig || "")}" placeholder="예: 0.8호 구멍찌 · 목줄 1.5호 · 감성돔 3호 바늘">${datalist("dl-rig", pastValues(x => (x.catches || []).map(k => k.rig)))}
+    <label>미끼</label><input id="cB" list="dl-bait" value="${esc(c.bait || "")}" placeholder="예: 크릴, 갯지렁이, 에기 3.5호">${datalist("dl-bait", pastValues(x => (x.catches || []).map(k => k.bait)))}
+    ${Number(c.count) > 1 ? `<label>마릿수</label><input id="cN" type="number" min="1" value="${esc(c.count)}">` : ""}
+    <div class="row" style="margin-top:16px">${i >= 0 ? `<button class="btn danger" id="cDel">삭제</button>` : `<button class="btn ghost" id="cMore">저장 + 한 마리 더</button>`}<button class="btn" id="cOk">저장</button></div>`);
+  const save = () => {
+    const list = ((tripById(id) || t).catches || []).slice();
+    const n = { species: $("#cSp").value.trim(), size: $("#cSz").value, time: $("#cT").value, rig: $("#cR").value.trim(), bait: $("#cB").value.trim(), count: $("#cN") ? Math.max(1, Number($("#cN").value) || 1) : 1 };
     if (i >= 0) list[i] = n; else list.push(n);
-    A.updateTrip(id, JSON.stringify({ catches: list })); closeSheet(); render();
+    A.updateTrip(id, JSON.stringify({ catches: list })); load();
+    return n;
   };
-  if (i >= 0) $("#cDel").onclick = () => { const list = t.catches.slice(); list.splice(i, 1); A.updateTrip(id, JSON.stringify({ catches: list })); closeSheet(); render(); };
+  $("#cOk").onclick = () => { save(); closeSheet(); render(); };
+  if (i >= 0) $("#cDel").onclick = () => { if (!confirm("이 고기 기록을 지울까요?")) return; const list = cs.slice(); list.splice(i, 1); A.updateTrip(id, JSON.stringify({ catches: list })); closeSheet(); render(); };
+  else $("#cMore").onclick = () => { const n = save(); toast(`${n.species || "고기"} 저장했어요`, 1200); catchSheet(id, -1, { species: n.species, rig: n.rig, bait: n.bait }); };
 }
 
 /* =================== 사진 =================== */
@@ -735,7 +765,7 @@ function settingsView() {
     <label>포인트에 이만큼 머물면 낚시로 기록 (지나가는 길은 제외)</label>
     <select id="setLoiter">${[5, 10, 15, 20, 30].map(m => `<option value="${m}" ${m == S.loiterMin ? "selected" : ""}>${m}분</option>`).join("")}</select>
     <label>새 포인트 기본 반경</label>
-    <select id="setRad">${[150, 200, 300, 500, 800].map(m => `<option value="${m}" ${m == S.radius ? "selected" : ""}>${m}m</option>`).join("")}</select>
+    <select id="setRad">${[50, 100, 150, 200, 300, 500, 800].map(m => `<option value="${m}" ${m == S.radius ? "selected" : ""}>${m}m${m === 50 ? " (감지 오차 큼)" : ""}</option>`).join("")}</select>
     <div class="mute" style="margin-top:8px">포인트를 벗어났다가 40분 안에 돌아오면 같은 낚시로 이어서 기록해요.</div>
   </div>
   <div class="card"><h3>백업</h3>

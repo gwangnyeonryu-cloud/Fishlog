@@ -11,8 +11,8 @@ android {
         applicationId = "com.fishlog.app"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     // 고정된 서명 키: 새 버전을 설치할 때 앱을 지우지 않고 덮어쓸 수 있어요.

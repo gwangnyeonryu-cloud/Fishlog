@@ -367,7 +367,7 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun updateTrip(id: String, patchJson: String) {
             val patch = JSONObject(patchJson)
-            val allowed = setOf("notes", "tackle", "catches", "rating", "start", "end", "spotId", "spotName", "lat", "lon", "title")
+            val allowed = setOf("notes", "tackle", "gear", "catches", "rating", "start", "end", "spotId", "spotName", "lat", "lon", "title")
             var timeChanged = false
             Store.editTrips(ctx) { arr ->
                 val i = Store.indexOf(arr, id)
@@ -469,7 +469,7 @@ class MainActivity : Activity() {
             val o = JSONObject(json)
             Store.prefs(ctx).edit()
                 .putInt("loiterMin", o.optInt("loiterMin", Store.loiterMin(ctx)).coerceIn(3, 60))
-                .putInt("radius", o.optInt("radius", Store.defaultRadius(ctx)).coerceIn(100, 3000))
+                .putInt("radius", o.optInt("radius", Store.defaultRadius(ctx)).coerceIn(50, 3000))
                 .apply()
             Geo.registerAll(ctx)
         }
