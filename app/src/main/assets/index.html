@@ -77,6 +77,16 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 .tidelist div{display:flex;justify-content:space-between;padding:3px 0}
 .tidelist .in{font-weight:700;color:var(--sea)}
 a.link{color:var(--sea);font-weight:600;text-decoration:none}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:18px;padding:6px 12px;font:inherit;font-size:14px}
+.seg button.on{background:var(--sea);border-color:var(--sea);color:#fff;font-weight:700}
+.seg.big button{flex:1;padding:10px 0;font-size:15px;border-radius:11px}
+.lure{background:var(--foam);border-radius:12px;padding:4px 12px 12px;margin-top:8px}
+.bars .br{display:grid;grid-template-columns:7.5em 1fr 4.2em;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.bars .bg{background:var(--foam);border-radius:6px;height:16px;overflow:hidden}
+.bars .bg i{display:block;height:100%;background:var(--sea);border-radius:6px}
+.bars .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .n{text-align:right;color:var(--mute)}
 #mapv{position:fixed;inset:0;z-index:15;background:#dfe6e4;display:none;flex-direction:column}
 #mapv.on{display:flex}
 #mapv .mtop{display:flex;gap:6px;padding:10px;background:var(--sea);position:relative;z-index:2}
@@ -98,6 +108,7 @@ a.link{color:var(--sea);font-weight:600;text-decoration:none}
   <h1>🎣 낚시 일기</h1>
   <nav>
     <a href="#/" data-tab="list">일기</a>
+    <a href="#/stats" data-tab="stats">통계</a>
     <a href="#/spots" data-tab="spots">포인트</a>
     <a href="#/settings" data-tab="settings">설정</a>
   </nav>
@@ -285,7 +296,7 @@ let V = { name: "list" };
 function route() {
   const h = location.hash.replace(/^#\/?/, "");
   const [a, b] = h.split("/");
-  V = a === "trip" && b ? { name: "trip", id: decodeURIComponent(b) } : a === "map" ? { name: "map", id: b ? decodeURIComponent(b) : "" } : a === "spots" ? { name: "spots" } : a === "settings" ? { name: "settings" } : { name: "list" };
+  V = a === "trip" && b ? { name: "trip", id: decodeURIComponent(b) } : a === "map" ? { name: "map", id: b ? decodeURIComponent(b) : "" } : a === "spots" ? { name: "spots" } : a === "settings" ? { name: "settings" } : a === "stats" ? { name: "stats" } : { name: "list" };
   closeSheet(); closeViewer();
   render(); window.scrollTo(0, 0);
   if (V.name === "map") openMap(V.id); else closeMap();
@@ -298,6 +309,7 @@ function render() {
   if (V.name === "trip") { const t = tripById(V.id); v.innerHTML = t ? tripView(t) : `<div class="empty">기록을 찾을 수 없어요</div>`; if (t) bindTrip(t); }
   else if (V.name === "spots" || V.name === "map") { v.innerHTML = spotsView(); }
   else if (V.name === "settings") { v.innerHTML = settingsView(); }
+  else if (V.name === "stats") { v.innerHTML = statsView(); }
   else { v.innerHTML = listView(); }
 }
 // 앱이 알려주면(자동 시작·종료, 날씨 도착 등) 화면을 새로 그려요. 입력 중이면 끝난 뒤에.
@@ -484,7 +496,7 @@ function tripView(t) {
   h += `<div class="card"><h3>조과 🐟</h3>`;
   const cs = t.catches || [];
   h += cs.length ? cs.map((c, i) => `<div class="catch" onclick="catchSheet('${t.id}',${i})"><div><b>${i + 1}. ${esc(c.species || "어종 미정")}</b>${Number(c.count) > 1 ? ` × ${esc(c.count)}` : ""}${c.size ? ` <b style="color:var(--sea)">${esc(c.size)}cm</b>` : ""}
-      ${c.rig ? `<div style="font-size:13px">🎣 ${esc(c.rig)}</div>` : ""}<div class="mute">${[c.time, c.bait].filter(Boolean).map(esc).join(" · ")}</div></div><span class="mute">›</span></div>`).join("")
+      ${lureText(c) ? `<div style="font-size:13px">🎣 ${esc(lureText(c))}</div>` : ""}<div class="mute">${[c.time, c.lure ? "" : c.bait, c.memo].filter(Boolean).map(esc).join(" · ")}</div></div><span class="mute">›</span></div>`).join("")
     : `<div class="mute">아직 없어요. 꽝도 기록이에요!</div>`;
   h += `<button class="btn ghost" style="width:100%;margin-top:10px" onclick="catchSheet('${t.id}',-1)">+ 잡은 고기 추가</button></div>`;
   // 장비
@@ -540,28 +552,148 @@ function lastGear(t) {
   return p ? p.gear : null;
 }
 function copyGear(id) { const g = lastGear(tripById(id)); if (!g) return; A.updateTrip(id, JSON.stringify({ gear: g })); render(); toast("지난번 장비를 불러왔어요"); }
+/* ---------- 루어 ---------- */
+const LURE = {
+  "웜": [
+    ["type", "타입", "chips", ["섀드테일", "그럽(컬리)", "스트레이트", "핀테일", "호그·크리처", "스틱", "기타"]],
+    ["size", "사이즈", "list", ['1.5"', '2"', '2.5"', '3"', '3.5"', '4"', '4.8"', '5"', '6"']],
+    ["color", "색깔", "list", null],
+    ["rig", "채비", "chips", ["지그헤드", "다운샷", "프리리그", "텍사스", "캐롤라이나", "노싱커", "기타"]],
+    ["weight", "싱커·지그헤드 무게(g)", "list", ["1", "1.5", "2", "3", "5", "7", "10", "14", "20", "28"]],
+    ["name", "제품명", "text", "예: 갈치 웜 2.5인치"]],
+  "메탈": [
+    ["weight", "무게(g)", "list", ["3", "5", "7", "10", "15", "20", "28", "30", "40", "60", "80", "100", "150"]],
+    ["type", "타입", "chips", ["메탈지그", "슬로우지그", "메탈바이브", "스푼", "블레이드", "기타"]],
+    ["color", "색깔", "list", null],
+    ["name", "제품명", "text", "예: 쇼어지깅 롱 지그"]],
+  "미노우": [
+    ["type", "종류", "chips", ["플로팅", "서스펜딩", "싱킹", "싱킹펜슬", "탑워터", "바이브", "기타"]],
+    ["size", "길이(mm)", "list", ["50", "70", "90", "110", "120", "130", "140", "160"]],
+    ["color", "색깔", "list", null],
+    ["name", "제품명", "text", "예: 사스케 120"]],
+  "기타": [
+    ["type", "종류", "list", ["에기", "타이라바", "스피너베이트", "프로그", "스피너", "인치쿠"]],
+    ["size", "크기·무게", "text", "예: 3.5호, 60g"],
+    ["color", "색깔", "list", null],
+    ["name", "제품명", "text", ""]]
+};
+const COLORS = ["화이트·펄", "차트", "핑크", "레드", "오렌지", "글로우(야광)", "내추럴", "실버", "골드", "블랙", "그린·워터멜론", "블루", "클리어", "UV"];
+const unitOf = (cat, k) => k === "weight" ? "g" : cat === "미노우" && k === "size" ? "mm" : "";
+function lureText(c) {
+  const l = c.lure;
+  if (!l || !l.cat) return c.rig || "";
+  const w = l.weight ? l.weight + "g" : "", sz = l.size ? l.size + unitOf(l.cat, "size") : "";
+  const parts = l.cat === "웜" ? [l.type, sz, l.color, [l.rig, w].filter(Boolean).join(" ")]
+    : l.cat === "메탈" ? [l.type, w, l.color] : [l.type, sz, l.color];
+  return [l.cat, ...parts, l.name].filter(Boolean).join(" · ");
+}
+function lureFields(cat, l) {
+  const pastOf = k => pastValues(x => (x.catches || []).map(c => c.lure && c.lure.cat === cat ? c.lure[k] : ""));
+  return (LURE[cat] || []).map(([k, lb, kind, opts]) => {
+    const v = (l && l.cat === cat && l[k]) || "";
+    if (kind === "chips") {
+      return `<label>${lb}</label><div class="seg" data-k="${k}">${opts.map(o => `<button type="button" class="${o === v ? "on" : ""}">${esc(o)}</button>`).join("")}</div>`;
+    }
+    const id = `dl-l-${k}`, vals = kind === "list" ? [...new Set([...(pastOf(k)), ...((opts || (k === "color" ? COLORS : [])))])] : pastOf(k);
+    return `<label>${lb}</label><input data-k="${k}" list="${id}" ${k === "weight" || (cat === "미노우" && k === "size") ? 'inputmode="decimal"' : ""} value="${esc(v)}" placeholder="${kind === "text" ? esc(opts) : "골라 쓰거나 직접 입력"}">${datalist(id, vals)}`;
+  }).join("");
+}
+function readLure() {
+  const on = $("#lCat button.on"); if (!on) return null;
+  const l = { cat: on.textContent };
+  document.querySelectorAll("#lFields [data-k]").forEach(el => {
+    const v = el.tagName === "INPUT" ? el.value.trim() : ((el.querySelector("button.on") || {}).textContent || "");
+    if (v) l[el.dataset.k] = v.replace(/\s*(g|mm)$/i, "");
+  });
+  return l;
+}
 function catchSheet(id, i, carry) {
   const t = tripById(id), cs = t.catches || [], prev = cs[cs.length - 1] || {};
   const now = fmtTime(Math.min(Date.now(), tripEnd(t)));
-  const c = i >= 0 ? cs[i] : Object.assign({ time: now, species: prev.species || "", rig: prev.rig || "", bait: prev.bait || "" }, carry || {});
+  const c = i >= 0 ? cs[i] : Object.assign({ time: now, species: prev.species || "", lure: prev.lure || null }, carry || {});
+  const memo = c.memo != null ? c.memo : (!c.lure ? [c.rig, c.bait].filter(Boolean).join(" · ") : "");
+  const cat = c.lure && c.lure.cat || "";
   openSheet(`<h3>${i >= 0 ? `${i + 1}번째 고기 수정` : `${cs.length + 1}번째 고기`}</h3>
-    <label>어종</label><input id="cSp" list="fishList" value="${esc(c.species || "")}" placeholder="예: 감성돔">
+    <label>어종</label><input id="cSp" list="fishList" value="${esc(c.species || "")}" placeholder="예: 우럭, 농어, 삼치">
     <div class="row"><div><label>크기 (cm)</label><input id="cSz" type="number" inputmode="decimal" step="0.5" value="${esc(c.size || "")}" placeholder="예: 38"></div>
       <div><label>잡은 시각</label><input id="cT" type="time" value="${esc(c.time || "")}"></div></div>
-    <label>히트 채비</label><input id="cR" list="dl-rig" value="${esc(c.rig || "")}" placeholder="예: 0.8호 구멍찌 · 목줄 1.5호 · 감성돔 3호 바늘">${datalist("dl-rig", pastValues(x => (x.catches || []).map(k => k.rig)))}
-    <label>미끼</label><input id="cB" list="dl-bait" value="${esc(c.bait || "")}" placeholder="예: 크릴, 갯지렁이, 에기 3.5호">${datalist("dl-bait", pastValues(x => (x.catches || []).map(k => k.bait)))}
+    <label>히트 루어</label><div class="seg big" id="lCat">${Object.keys(LURE).map(k => `<button type="button" class="${k === cat ? "on" : ""}">${k}</button>`).join("")}</div>
+    <div class="lure" id="lFields" style="${cat ? "" : "display:none"}">${cat ? lureFields(cat, c.lure) : ""}</div>
+    <label>메모 (액션·수심 등)</label><input id="cMemo" value="${esc(memo)}" placeholder="예: 바닥 찍고 호핑 2번에 입질">
     ${Number(c.count) > 1 ? `<label>마릿수</label><input id="cN" type="number" min="1" value="${esc(c.count)}">` : ""}
     <div class="row" style="margin-top:16px">${i >= 0 ? `<button class="btn danger" id="cDel">삭제</button>` : `<button class="btn ghost" id="cMore">저장 + 한 마리 더</button>`}<button class="btn" id="cOk">저장</button></div>`);
+  $("#lCat").onclick = e => {
+    const bt = e.target.closest("button"); if (!bt) return;
+    const was = bt.classList.contains("on");
+    document.querySelectorAll("#lCat button").forEach(x => x.classList.remove("on"));
+    const f = $("#lFields");
+    if (was) { f.style.display = "none"; f.innerHTML = ""; return; }
+    bt.classList.add("on"); f.innerHTML = lureFields(bt.textContent, c.lure); f.style.display = "";
+  };
+  $("#lFields").onclick = e => {
+    const bt = e.target.closest(".seg button"); if (!bt) return;
+    const on = bt.classList.contains("on");
+    bt.parentNode.querySelectorAll("button").forEach(x => x.classList.remove("on"));
+    if (!on) bt.classList.add("on");
+  };
   const save = () => {
     const list = ((tripById(id) || t).catches || []).slice();
-    const n = { species: $("#cSp").value.trim(), size: $("#cSz").value, time: $("#cT").value, rig: $("#cR").value.trim(), bait: $("#cB").value.trim(), count: $("#cN") ? Math.max(1, Number($("#cN").value) || 1) : 1 };
+    const n = { species: $("#cSp").value.trim(), size: $("#cSz").value, time: $("#cT").value, lure: readLure(), memo: $("#cMemo").value.trim(), count: $("#cN") ? Math.max(1, Number($("#cN").value) || 1) : 1 };
     if (i >= 0) list[i] = n; else list.push(n);
     A.updateTrip(id, JSON.stringify({ catches: list })); load();
     return n;
   };
   $("#cOk").onclick = () => { save(); closeSheet(); render(); };
   if (i >= 0) $("#cDel").onclick = () => { if (!confirm("이 고기 기록을 지울까요?")) return; const list = cs.slice(); list.splice(i, 1); A.updateTrip(id, JSON.stringify({ catches: list })); closeSheet(); render(); };
-  else $("#cMore").onclick = () => { const n = save(); toast(`${n.species || "고기"} 저장했어요`, 1200); catchSheet(id, -1, { species: n.species, rig: n.rig, bait: n.bait }); };
+  else $("#cMore").onclick = () => { const n = save(); toast(`${n.species || "고기"} 저장했어요`, 1200); catchSheet(id, -1, { species: n.species, lure: n.lure }); };
+}
+
+/* =================== 통계 =================== */
+let SF = { sp: "", yr: "" };
+function statsView() {
+  const trips = D.trips.filter(t => t.status !== "active" || (t.catches || []).length);
+  const years = [...new Set(trips.map(t => new Date(t.start).getFullYear()))].sort((a, b) => b - a);
+  const allSp = [...new Set(trips.flatMap(t => (t.catches || []).map(c => c.species || "어종 미정")))];
+  const rows = [];
+  trips.forEach(t => {
+    if (SF.yr && new Date(t.start).getFullYear() !== Number(SF.yr)) return;
+    (t.catches || []).forEach(c => { if (!SF.sp || (c.species || "어종 미정") === SF.sp) rows.push({ t, c, n: Number(c.count) || 1, z: parseFloat(c.size) }); });
+  });
+  let h = `<div class="card"><div class="row">
+    <select onchange="SF.sp=this.value;render()"><option value="">모든 어종</option>${allSp.map(x => `<option ${x === SF.sp ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>
+    <select onchange="SF.yr=this.value;render()"><option value="">전체 기간</option>${years.map(y => `<option value="${y}" ${String(y) === SF.yr ? "selected" : ""}>${y}년</option>`).join("")}</select></div></div>`;
+  if (!rows.length) return h + `<div class="empty">조건에 맞는 조과가 아직 없어요.<br>고기를 잡을 때 히트 루어를 기록해 두면<br>여기서 어떤 루어가 잘 먹혔는지 볼 수 있어요.</div>`;
+  const total = rows.reduce((s, r) => s + r.n, 0), sized = rows.filter(r => r.z > 0);
+  const avgZ = sized.length ? sized.reduce((s, r) => s + r.z, 0) / sized.length : 0;
+  h += `<div class="stat"><div><b>${total}</b><span>마리</span></div><div><b>${new Set(rows.map(r => r.t.id)).size}</b><span>출조</span></div><div><b>${avgZ ? f1(avgZ) : "-"}</b><span>평균 cm</span></div></div>`;
+  const block = (title, keyFn, filter) => {
+    const m = new Map();
+    rows.filter(filter || (() => true)).forEach(r => { const k = keyFn(r); if (!k) return; const o = m.get(k) || { n: 0, zs: [] }; o.n += r.n; if (r.z > 0) o.zs.push(r.z); m.set(k, o); });
+    if (!m.size) return "";
+    const list = [...m.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 10), max = list[0][1].n;
+    return `<div class="card"><h3>${title}</h3><div class="bars">${list.map(([k, o]) => `<div class="br"><span class="lb">${esc(k)}</span><span class="bg"><i style="width:${Math.max(4, o.n / max * 100)}%"></i></span><span class="n">${o.n}마리${o.zs.length ? `<br><small>최대 ${Math.max(...o.zs)}</small>` : ""}</span></div>`).join("")}</div></div>`;
+  };
+  const L = r => r.c.lure || {};
+  const isCat = cat => r => L(r).cat === cat;
+  const uw = (cat, k) => r => { const v = L(r)[k]; return v ? v + unitOf(cat, k) : ""; };
+  h += block("루어 종류별", r => L(r).cat || "기록 안 함");
+  h += block("웜 — 타입", r => L(r).type, isCat("웜"));
+  h += block("웜 — 색깔", r => L(r).color, isCat("웜"));
+  h += block("웜 — 사이즈", uw("웜", "size"), isCat("웜"));
+  h += block("웜 — 채비", r => [L(r).rig, L(r).weight ? L(r).weight + "g" : ""].filter(Boolean).join(" "), isCat("웜"));
+  h += block("메탈 — 무게", uw("메탈", "weight"), isCat("메탈"));
+  h += block("메탈 — 타입", r => L(r).type, isCat("메탈"));
+  h += block("메탈 — 색깔", r => L(r).color, isCat("메탈"));
+  h += block("미노우 — 종류", r => L(r).type, isCat("미노우"));
+  h += block("미노우 — 길이", uw("미노우", "size"), isCat("미노우"));
+  h += block("미노우 — 색깔", r => L(r).color, isCat("미노우"));
+  h += block("기타 루어", r => [L(r).type, L(r).color].filter(Boolean).join(" · "), isCat("기타"));
+  if (!SF.sp) h += block("어종별", r => r.c.species || "어종 미정");
+  h += block("시간대별", r => { const hh = parseInt((r.c.time || "").split(":")[0]); if (isNaN(hh)) return ""; return hh >= 4 && hh < 7 ? "① 새벽 4–7시" : hh < 11 && hh >= 7 ? "② 오전 7–11시" : hh >= 11 && hh < 15 ? "③ 낮 11–15시" : hh >= 15 && hh < 19 ? "④ 오후 15–19시" : "⑤ 밤 19–4시"; });
+  h += block("물때별", r => multtae(r.t.start).name);
+  const big = rows.filter(r => r.z > 0).sort((a, b) => b.z - a.z).slice(0, 5);
+  if (big.length) h += `<div class="card"><h3>가장 큰 고기 🏆</h3>${big.map((r, i) => `<a class="catch" style="text-decoration:none;color:inherit" href="#/trip/${encodeURIComponent(r.t.id)}"><div><b>${i + 1}. ${esc(r.c.species || "")} ${r.z}cm</b><div class="mute">${fmtDate(r.t.start)} · ${esc(tripName(r.t))}${lureText(r.c) ? " · " + esc(lureText(r.c)) : ""}</div></div><span class="mute">›</span></a>`).join("")}</div>`;
+  return h;
 }
 
 /* =================== 사진 =================== */
