@@ -432,6 +432,31 @@ function pastTripSheet() {
 }
 
 /* =================== 낚시 일기 상세 =================== */
+// 잡은 시각("06:10")을 실제 시각(ms)으로: 자정을 넘긴 낚시면 다음 날로 봐요.
+function catchMs(t, hm) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(hm || ""); if (!m) return null;
+  const d = new Date(t.start); d.setHours(+m[1], +m[2], 0, 0);
+  let ms = d.getTime();
+  if (ms < t.start - 3600000 && ms + 86400000 <= tripEnd(t) + 3600000) ms += 86400000;
+  return ms;
+}
+function fishStars(t, pts, X, Y) {
+  const groups = new Map();
+  (t.catches || []).forEach(c => {
+    const ms = catchMs(t, c.time); if (ms == null || ms < pts[0][0] || ms > pts[pts.length - 1][0]) return;
+    const key = Math.round(ms / 600000); // 10분 안에 잡은 건 한 별로 묶어요
+    const g = groups.get(key) || { ms, n: 0 }; g.n += Number(c.count) || 1; groups.set(key, g);
+  });
+  let out = "";
+  groups.forEach(({ ms, n }) => {
+    let i = pts.findIndex(p => p[0] >= ms); if (i <= 0) i = 1;
+    const [t0, v0] = pts[i - 1], [t1, v1] = pts[i] || pts[i - 1];
+    const v = t1 > t0 ? v0 + (v1 - v0) * (ms - t0) / (t1 - t0) : v0;
+    const x = X(ms).toFixed(1), y = Y(v).toFixed(1);
+    out += `<text x="${x}" y="${y}" dy="5" font-size="15" text-anchor="middle" fill="#F2A900" stroke="#fff" stroke-width=".8">★</text>${n > 1 ? `<text x="${x}" y="${y}" dx="8" dy="-6" font-size="9" font-weight="700" fill="#B8860B">${n}</text>` : ""}`;
+  });
+  return out;
+}
 function tideSvg(r, t) {
   const s0 = new Date(t.start); s0.setHours(0, 0, 0, 0);
   const e0 = new Date(tripEnd(t)); e0.setHours(24, 0, 0, 0);
@@ -450,7 +475,7 @@ function tideSvg(r, t) {
   let ticks = ""; for (let ms = from; ms <= to; ms += 6 * 3600000) ticks += `<text x="${X(ms)}" y="${Hh - 2}" font-size="9" fill="#9AA8AD" text-anchor="${ms === from ? "start" : ms >= to ? "end" : "middle"}">${new Date(ms).getHours()}시</text>`;
   return `<svg class="tide" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none">
     <rect x="${sx}" y="0" width="${Math.max(2, ex - sx)}" height="${Hh - 14}" fill="#E8735A" opacity=".13" rx="4"/>
-    <polyline points="${line}" fill="none" stroke="#0E4D64" stroke-width="2"/>${marks}${ticks}</svg>`;
+    <polyline points="${line}" fill="none" stroke="#0E4D64" stroke-width="2"/>${marks}${fishStars(t, pts, X, Y)}${ticks}</svg>`;
 }
 function condView(t) {
   const mt = multtae(t.start), r = summarize(t);
@@ -473,7 +498,7 @@ function condView(t) {
     const day0 = new Date(t.start); day0.setHours(0, 0, 0, 0);
     const day1 = new Date(tripEnd(t)); day1.setHours(24, 0, 0, 0);
     const ex = r.ext.filter(x => x.t >= day0 && x.t < day1);
-    h += `<h3 style="margin-top:14px">조위 (물 높이) <span style="font-weight:400">— 색칠한 부분이 낚시한 시간</span></h3>${tideSvg(r, t)}
+    h += `<h3 style="margin-top:14px">조위 (물 높이) <span style="font-weight:400">— 색칠 = 낚시한 시간, <span style="color:#F2A900">★</span> = 고기 잡은 때</span></h3>${tideSvg(r, t)}
       <div class="tidelist">${ex.map(x => { const inn = x.t >= t.start && x.t <= tripEnd(t); return `<div class="${inn ? "in" : ""}"><span>${x.hi ? "▲ 만조" : "▼ 간조"} ${fmtTime(x.t)}${inn ? " · 낚시 중" : ""}</span><span>${x.v >= 0 ? "+" : ""}${f1(x.v)}m</span></div>`; }).join("")}</div>`;
   }
   h += `<div class="mute" style="margin-top:10px;font-size:11px">날씨·파도·조위: Open-Meteo 예보모델 추정값(실측 아님). 물때: 음력 계산.</div></div>`;
